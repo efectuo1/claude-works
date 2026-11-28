@@ -1,13 +1,14 @@
 # Modelos 3D (Blender)
 
-`hub_models.py` genera la isla central del hub: isla con terrazas y acantilado, plaza con fuente,
+`hub_isla_v2.py` genera la isla central del hub: isla con terrazas y acantilado, plaza con fuente,
 cuatro círculos de arena con arco de entrada, casas de modalidad (oeste), tienda con puestos (este),
 ruleta (norte), tableros (sur), farolas, cristales, gemas flotantes y bosque.
 
 ## Cómo usarlo
 
-1. Abre Blender (5.x) -> pestaña **Scripting** -> **Open** -> `hub_models.py` -> **Run Script**.
-2. La escena se borra y se rehace. La vista queda en Material Preview.
+1. Abre Blender (5.x) -> pestaña **Scripting** -> **Open** -> `hub_isla_v2.py` -> **Run Script**.
+2. Si ya tenías un texto con otro nombre abierto, ciérralo (la X del texto) para no ejecutar uno viejo.
+   La escena se borra y se rehace. La vista queda en Material Preview y arriba a la derecha la escena se llama "Hub v2".
 3. Los FBX salen en `~/claude-works-blender-out/` (cámbialo con `OUT_DIR` al principio del script):
    `hub_completo.fbx` y uno por zona (`isla`, `plaza`, `modalidades`, `tienda`, `ruleta`, `tableros`, `naturaleza`).
 

@@ -1,5 +1,6 @@
 """
 Hub de entrada v2: la isla central completa para claude-works (Blender 5.x).
+Archivo: hub_isla_v2.py. Si en la consola no ves "[hub_isla] versión v2", estás ejecutando un texto viejo.
 
 Cómo usarlo
   1. En Blender, pestaña Scripting -> Open -> elige este archivo -> Run Script.
@@ -23,6 +24,7 @@ import bmesh
 import bpy
 from mathutils import Vector
 
+VERSION = "v2"
 OUT_DIR = os.path.expanduser("~/claude-works-blender-out")
 SEED = 7
 DENSITY = 1.0  # 0.5 = la mitad de árboles, flores y rocas si Studio va lento
@@ -699,7 +701,7 @@ def preview_view():
                     # La vista mira hacia el centro desde el sureste y desde arriba.
                     region.view_rotation = Vector((-1.0, 1.3, -0.9)).to_track_quat("-Z", "Y")
     except Exception as error:
-        print(f"[hub_models] no pude ajustar la vista: {error}")
+        print(f"[hub_isla] no pude ajustar la vista: {error}")
 
 
 def triangles(coll):
@@ -731,13 +733,17 @@ def export(name, coll):
             path_mode="COPY",
             embed_textures=False,
         )
-        print(f"[hub_models] {name}.fbx  ({len(objects)} objetos, {triangles(coll)} triángulos)")
+        print(f"[hub_isla] {name}.fbx  ({len(objects)} objetos, {triangles(coll)} triángulos)")
     except Exception as error:
-        print(f"[hub_models] falló la exportación de {name}: {error}")
+        print(f"[hub_isla] falló la exportación de {name}: {error}")
 
 
 def build():
     clear_scene()
+    try:
+        bpy.context.scene.name = f"Hub {VERSION}"  # se ve arriba a la derecha en Blender
+    except Exception:
+        pass
     scene_root = bpy.context.scene.collection
     hub = collection("Hub", scene_root)
     vista = collection("Vista", scene_root)
@@ -764,14 +770,15 @@ def build():
 
 
 def main():
+    print(f"[hub_isla] versión {VERSION}")
     hub, zones = build()
     os.makedirs(OUT_DIR, exist_ok=True)
     preview_view()
-    print(f"[hub_models] total: {triangles(hub)} triángulos")
+    print(f"[hub_isla] total: {triangles(hub)} triángulos")
     export("hub_completo", hub)
     for name, coll in zones.items():
         export(name.lower(), coll)
-    print(f"[hub_models] listo. Archivos en {OUT_DIR}")
+    print(f"[hub_isla] listo. Archivos en {OUT_DIR}")
 
 
 if __name__ == "__main__":
