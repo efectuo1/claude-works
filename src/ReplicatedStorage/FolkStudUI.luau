@@ -926,7 +926,12 @@ function M.live(gui, on)
 				if not M.PREFERENCES.reducedMotion and not GuiService.ReducedMotionEnabled then to(0.94, QUICK) end
 			end)
 			b.MouseButton1Up:Connect(function()
-				if not M.PREFERENCES.reducedMotion and not GuiService.ReducedMotionEnabled then to(1.06) end
+				if M.PREFERENCES.reducedMotion or GuiService.ReducedMotionEnabled then
+					to(1)
+					tilt(0)
+				else
+					to(1.06)
+				end
 			end)
 			local action, sec = b:GetAttribute("Action"), b:GetAttribute("Jump")
 			if action then
