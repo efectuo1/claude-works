@@ -15,6 +15,7 @@ local UiAssets = {}
 local IDS: { [string]: string } = {
 	coin = "",
 	gem = "",
+	mochila = "",
 	mejoras = "",
 	indice = "",
 	frutas = "",
