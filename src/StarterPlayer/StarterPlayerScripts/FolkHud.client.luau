@@ -496,20 +496,27 @@ statsGui.Parent = pg
 
 local design = H.new("Frame", { Name = "Diseno", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(1920, 1080) }, statsGui)
 local fit = H.new("UIScale", { Name = "Fit" }, design)
+local designWidth = 1920
+local compactHud = false
+local hudCardScale = 1
+
+-- The design keeps a 1080-unit height but adapts its logical width to the actual viewport.
+-- This lets the same cards reflow between desktop corners and a central mobile column.
 local function refit()
 	local camera = workspace.CurrentCamera
 	if camera ~= nil then
 		local vp = camera.ViewportSize
-		fit.Scale = math.min(vp.X / 1920, vp.Y / 1080)
+		local scale = math.clamp(vp.Y / 1080, 0.5, 1)
+		fit.Scale = scale
+		designWidth = vp.X / scale
+		design.Size = UDim2.fromOffset(designWidth, 1080)
 	end
 end
 refit()
-if workspace.CurrentCamera ~= nil then
-	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(refit)
-end
 
 -- Progreso: arriba a la izquierda, morado con borde negro, como las tarjetas del kit.
-local xpCard = H.rect(design, "Progreso", 22, 136, 330, 110, 18, 2) -- y=136: deja libre la barra de Roblox y la franja de estadísticas
+local xpCard = H.rect(design, "Progreso", 22, 136, 330, 110, 18, 2)
+local xpFit = H.new("UIScale", { Name = "ResponsiveScale" }, xpCard) -- y=136: deja libre la barra de Roblox y la franja de estadísticas
 H.grad(xpCard, M.COLOR.hudPurple[1], M.COLOR.hudPurple[3])
 H.ink(xpCard, 4)
 
@@ -527,6 +534,7 @@ H.text(xpCard, "Xp", "0 / 10 XP", 96, 92, 22, 4, nil, "left")
 
 -- Estadísticas del rango, debajo del raíl izquierdo.
 local statsCard = H.rect(design, "Estadisticas", 22, 812, 330, 128, 18, 2)
+local statsFit = H.new("UIScale", { Name = "ResponsiveScale" }, statsCard)
 H.grad(statsCard, M.COLOR.blue[1], M.COLOR.blue[3])
 H.ink(statsCard, 4)
 H.text(statsCard, "Luck", "Suerte +0%", 22, 30, 28, 4, nil, "left")
@@ -535,7 +543,8 @@ H.text(statsCard, "Gems", "Gemas x1", 22, 102, 28, 4, nil, "left")
 
 -- Monedas: arriba a la derecha, ámbar con borde negro.
 local waveLabel = H.text(design, "Oleada", "", 960, 214, 40, 12)
-local walletCard = H.rect(design, "Monedas", 1568, 236, 330, 104, 18, 2) -- y=236: separada del botón de misión
+local walletCard = H.rect(design, "Monedas", 1568, 236, 330, 104, 18, 2)
+local walletFit = H.new("UIScale", { Name = "ResponsiveScale" }, walletCard) -- y=236: separada del botón de misión
 H.grad(walletCard, M.COLOR.amber[1], M.COLOR.amber[3])
 H.ink(walletCard, 4)
 
@@ -579,6 +588,7 @@ H.text(walletCard, "Gemas", "0", 72, 81, 34, 4, nil, "left")
 local boostCard = H.rect(design, "Pocion", 22, 956, 330, 100, 18, 2)
 H.grad(boostCard, M.COLOR.lime[1], M.COLOR.lime[3])
 H.ink(boostCard, 4)
+local boostFit = H.new("UIScale", { Name = "ResponsiveScale" }, boostCard)
 local boostPop = H.new("UIScale", { Name = "Pop" }, boostCard)
 boostCard.Visible = false
 
@@ -600,6 +610,54 @@ local boostFill = H.rect(boostTrack, "Relleno", 0, 0, 228, 18, 9, 5, M.COLOR.gol
 H.grad(boostFill, M.COLOR.gold[1], M.COLOR.gold[3])
 H.text(boostCard, "Sub", "Poción de XP", 84, 82, 20, 5, nil, "left")
 local boostQueue = H.text(boostCard, "Cola", "", 312, 82, 20, 5, nil, "right")
+
+local function applyResponsiveLayout()
+	local compact = designWidth < 1500
+	compactHud = compact
+	hudCardScale = if compact then math.clamp((designWidth - 282) / 330, 0.55, 1) else 1
+	xpFit.Scale = hudCardScale
+	walletFit.Scale = hudCardScale
+	statsFit.Scale = hudCardScale
+	boostFit.Scale = hudCardScale
+
+	if compact then
+		local center = designWidth / 2
+		-- Keep the top cards in the safe corridor between the two button rails.
+		xpCard.AnchorPoint = Vector2.new(0.5, 0)
+		xpCard.Position = UDim2.fromOffset(center, 70)
+		walletCard.AnchorPoint = Vector2.new(0.5, 0)
+		walletCard.Position = UDim2.fromOffset(center, 70 + 110 * hudCardScale + 14)
+		waveLabel.AnchorPoint = Vector2.new(0.5, 0)
+		waveLabel.Position = UDim2.fromOffset(center, 70 + 214 * hudCardScale + 32)
+
+		-- Stats and active boost sit below the side rails, stacked in the middle.
+		statsCard.AnchorPoint = Vector2.new(0.5, 1)
+		statsCard.Position = UDim2.new(0.5, 0, 1, -12)
+		boostCard.AnchorPoint = Vector2.new(0.5, 1)
+		boostCard.Position = UDim2.new(0.5, 0, 1, -(12 + 128 * hudCardScale + 12))
+	else
+		-- Desktop: cards are pulled inward from the rails to prevent overlap.
+		xpCard.AnchorPoint = Vector2.new(0, 0)
+		xpCard.Position = UDim2.fromOffset(150, 136)
+		walletCard.AnchorPoint = Vector2.new(0, 0)
+		walletCard.Position = UDim2.fromOffset(designWidth - 540, 236)
+		statsCard.AnchorPoint = Vector2.new(0, 0)
+		statsCard.Position = UDim2.fromOffset(150, 812)
+		boostCard.AnchorPoint = Vector2.new(0, 0)
+		boostCard.Position = UDim2.fromOffset(22, 956)
+		waveLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+		waveLabel.Position = UDim2.fromOffset(designWidth / 2, 214)
+	end
+end
+
+refit()
+applyResponsiveLayout()
+if workspace.CurrentCamera ~= nil then
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+		refit()
+		applyResponsiveLayout()
+	end)
+end
 
 task.spawn(function()
 	local peak = 0 -- el mayor tiempo restante visto: la barra se vacía respecto a él
@@ -637,6 +695,10 @@ local function setText(parent: Instance, name: string, value: string)
 end
 
 local function floatText(x: number, y: number, value: string, color: Color3)
+	if compactHud then
+		x = designWidth / 2 - (330 * hudCardScale) / 2 + 18
+		y = walletCard.Position.Y.Offset + 34 * hudCardScale
+	end
 	local name = "Aviso" .. tostring(math.random(1, 1e9))
 	H.text(design, name, value, x, y, 46, 12, color, "left")
 	local l = design:FindFirstChild(name)
