@@ -566,7 +566,7 @@ local function buildImprovementsWindow(): ScreenGui
 end
 
 screens.FolkMejoras = buildImprovementsWindow()
-addSection("FolkIndice", "Índice", "Tienda: cambia oro y gemas, y mira los pases.\nRango: sube de nivel para multiplicar tus ganancias.\nModos: oleadas en la arena.\nAjustes y frutas: pronto.")
+-- La pantalla ÍNDICE se construye al final, cuando todos los destinos del HUD existen.
 
 -- Catálogo real de habilidades: consume las mismas definiciones y el mismo orden que CombatClient.
 local function buildAbilitiesWindow(): ScreenGui
@@ -1328,5 +1328,79 @@ if waveFx ~= nil then
 	end)
 end
 
+
+
+-- Índice como lanzador: cada tarjeta abre una ventana real ya registrada en screens.
+local function buildIndexWindow(): ScreenGui
+	local W, HEIGHT = 760, 620
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "FolkIndice"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 40
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.Enabled = false
+	gui:SetAttribute("FolkStud", "index")
+	gui:SetAttribute("NeedW", W + 64)
+	gui:SetAttribute("NeedH", HEIGHT + 90)
+	gui.Parent = pg
+
+	local root = H.new("Frame", { Name = "Root", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, HEIGHT) }, gui)
+	H.new("UIScale", { Name = "Fit" }, root)
+	local stage = H.new("Frame", { Name = "Stage", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, root)
+	H.new("UIScale", { Name = "Pop" }, stage)
+
+	H.shadow(stage, "Sombra", 0, 6, W, HEIGHT, 16, 1)
+	local window = H.rect(stage, "Window", 0, 0, W, HEIGHT, 16, 2)
+	H.grad(window, M.COLOR.hudBlue[1], M.COLOR.hudBlue[3])
+	H.ink(window, 4)
+	H.studs(window, Vector2.new(50, 46), 0.82, 14, 2)
+	H.text(stage, "Title", "ÍNDICE", W / 2, 42, 48, 7)
+	local close = H.button(stage, "Close", W - 42, -24, 66, 70, 12, M.COLOR.red, 9, { plain = true, action = "close" })
+	H.text(close, "X", "X", 33, 32, 56, 10)
+	Label.box(stage, "Sub", "Acceso directo a las pantallas del juego.", 40, 78, W - 80, 36, 20, 6, WHITE)
+
+	local entries = {
+		{ label = "INICIO", target = "FolkInicio", glyph = "home", color = M.COLOR.pink },
+		{ label = "TIENDA", target = "FolkTienda", icon = M.ART.shop, color = M.COLOR.hudShop },
+		{ label = "RANGO", target = "FolkRango", icon = M.ART.rebirth, color = M.COLOR.hudPurple },
+		{ label = "MEJORAS", target = "FolkMejoras", glyph = "upgrade", color = M.COLOR.lime },
+		{ label = "MOCHILA", target = "FolkMochila", glyph = "backpack", color = M.COLOR.amber },
+		{ label = "HABILIDADES", target = "FolkFrutas", glyph = "fruit", color = M.COLOR.orange },
+		{ label = "MODOS", target = "FolkModos", glyph = "modes", color = M.COLOR.purple },
+		{ label = "PREMIOS", target = "FolkPremios", icon = M.ART.gift, color = M.COLOR.amber },
+		{ label = "AJUSTES", target = "FolkAjustes", glyph = "settings", color = M.COLOR.crimson },
+	}
+
+	for index, entry in entries do
+		if screens[entry.target] ~= nil then
+			local col = (index - 1) % 3
+			local row = math.floor((index - 1) / 3)
+			local x = 30 + col * 236
+			local y = 132 + row * 130
+			local button = H.button(stage, "Open_" .. entry.target, x, y, 220, 112, 14, entry.color, 5, { action = "openEntry", offer = entry.target, lip = 5 })
+			if entry.icon then
+				H.art(button, "Icon", entry.icon, 110, 42, 62, button.ZIndex + 1)
+			elseif entry.glyph then
+				H.glyph(button, "Icon", entry.glyph, 110, 42, 54, entry.color, button.ZIndex + 1)
+			end
+			H.text(button, "Label", entry.label, 110, 86, 19, button.ZIndex + 2)
+		end
+	end
+
+	Label.box(stage, "Hint", "Las tarjetas abren las mismas ventanas que los botones laterales.", 40, 542, W - 80, 38, 16, 5, WHITE)
+	M.live(gui, {
+		openEntry = function(targetName: any)
+			local target = screens[tostring(targetName)]
+			if target ~= nil and target ~= gui then
+				M.show(gui, false)
+				M.show(target, true)
+			end
+		end,
+	})
+	return gui
+end
+
+screens.FolkIndice = buildIndexWindow()
 
 print("[FolkHud] lista")
