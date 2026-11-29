@@ -396,7 +396,11 @@ local function setRow(f, have, need, state, secs)
 	local track = f.Track
 	track.Fill.Visible = frac > 0
 	local size = UDim2.fromOffset(math.max(28, frac * track.Size.X.Offset), 28)
-	if secs then TS:Create(track.Fill, TweenInfo.new(secs, Enum.EasingStyle.Quad), { Size = size }):Play() else track.Fill.Size = size end
+	if secs and not M.PREFERENCES.reducedMotion and not GuiService.ReducedMotionEnabled then
+		TS:Create(track.Fill, TweenInfo.new(secs, Enum.EasingStyle.Quad), { Size = size }):Play()
+	else
+		track.Fill.Size = size
+	end
 	f.Count.Text = have .. "/" .. need
 	f.Claim.Visible = state == "ready"; f.Go.Visible = state == "go"; f.Done.Visible = state == "done"
 	f.Rays.Visible = state == "ready" or f:GetAttribute("Hero") == true
@@ -450,7 +454,12 @@ function M.setQuest(gui, id, have, need, state)
 	if not f then return end
 	have, need = have or tonumber(f.Count.Text:match("^%d+")), need or tonumber(f.Count.Text:match("%d+$"))
 	setRow(f, have, need, state, 0.3)
-	if state == "done" then f.Lift.Scale = 1.04; TS:Create(f.Lift, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play() end
+	if state == "done" and not M.PREFERENCES.reducedMotion and not GuiService.ReducedMotionEnabled then
+		f.Lift.Scale = 1.04
+		TS:Create(f.Lift, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	elseif state == "done" then
+		f.Lift.Scale = 1
+	end
 end
 
 ------------------------------------------------------------------ item screens: tiles scroll on the left, and the selected item's card stays on the right
@@ -547,7 +556,12 @@ function M.selectItem(gui, id, quiet)
 		setArt(f.Rewards.Item, A("RewardId") or "", 0, 1, 52)
 		f.Rewards.Value.Text = A("RewardText") or ""
 	end
-	if not quiet then f.Lift.Scale = 1.04; TS:Create(f.Lift, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play() end
+	if not quiet and not M.PREFERENCES.reducedMotion and not GuiService.ReducedMotionEnabled then
+		f.Lift.Scale = 1.04
+		TS:Create(f.Lift, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	else
+		f.Lift.Scale = 1
+	end
 end
 
 function M.backpack(parent, cfg)
@@ -955,8 +969,14 @@ function M.live(gui, on)
 					local k = scroll.AbsoluteSize.Y / math.max(scroll.Size.Y.Offset, 1)
 					local goal = scroll.CanvasPosition.Y + (scroll.Content[sec].AbsolutePosition.Y - scroll.AbsolutePosition.Y) / k - 8
 					jumping = true; select(sec)
-					local tw = TS:Create(scroll, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { CanvasPosition = Vector2.new(0, math.max(goal, 0)) })
-					tw.Completed:Once(function() jumping = false end); tw:Play()
+					local target = Vector2.new(0, math.max(goal, 0))
+					if M.PREFERENCES.reducedMotion or GuiService.ReducedMotionEnabled then
+						scroll.CanvasPosition = target
+						jumping = false
+					else
+						local tw = TS:Create(scroll, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { CanvasPosition = target })
+						tw.Completed:Once(function() jumping = false end); tw:Play()
+					end
 				end)
 			end
 		end
@@ -1015,8 +1035,17 @@ function M.live(gui, on)
 		end
 		if o:GetAttribute("Reveal") and o.Name:sub(-6) ~= "Shadow" and not o:GetAttribute("Beat") and not o:GetAttribute("NoHover") then
 			local l = o:FindFirstChild("Lift")
-			o.MouseEnter:Connect(function() TS:Create(l, BACK, { Scale = 1.03 }):Play() end)
-			o.MouseLeave:Connect(function() TS:Create(l, BACK, { Scale = 1 }):Play() end)
+			o.MouseEnter:Connect(function()
+				if M.PREFERENCES.reducedMotion or GuiService.ReducedMotionEnabled then return end
+				TS:Create(l, BACK, { Scale = 1.03 }):Play()
+			end)
+			o.MouseLeave:Connect(function()
+				if M.PREFERENCES.reducedMotion or GuiService.ReducedMotionEnabled then
+					l.Scale = 1
+				else
+					TS:Create(l, BACK, { Scale = 1 }):Play()
+				end
+			end)
 		end
 	end
 	if not GuiService.ReducedMotionEnabled then
