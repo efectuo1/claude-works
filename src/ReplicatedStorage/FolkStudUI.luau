@@ -85,6 +85,117 @@ local function sticker(parent, name, a, cx, cy, size, z, float)
 	if float then h:SetAttribute("Float", cy) end
 	return h
 end
+
+-- Native vector glyphs keep the HUD recognizable while external icon packs are unavailable.
+-- The 64x64 drawing grid scales with the requested size and uses the same bold, outlined style.
+local function vectorGlyph(parent, name, kind, cx, cy, size, palette, z)
+	local scale = size / 64
+	local main = palette and palette[1] or WHITE
+	local accent = palette and palette[2] or WHITE
+	local root = new("Frame", {
+		Name = name,
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(cx, cy),
+		Size = UDim2.fromOffset(size, size),
+		ZIndex = z or 5,
+	}, parent)
+	local baseZ = z or 5
+
+	local function part(partName, x, y, w, h, color, rotation, radius, outline)
+		local f = new("Frame", {
+			Name = partName,
+			BackgroundColor3 = color,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(x * scale, y * scale),
+			Size = UDim2.fromOffset(w * scale, h * scale),
+			Rotation = rotation or 0,
+			ZIndex = baseZ + 1,
+		}, root)
+		round(f, math.max(1, (radius or math.min(w, h) / 2) * scale))
+		if outline ~= false then
+			ink(f, math.max(1.4, 2.6 * scale), outline or BLACK)
+		end
+		return f
+	end
+
+	local function strokeLine(lineName, x1, y1, x2, y2, thickness, color)
+		local dx, dy = x2 - x1, y2 - y1
+		local length = math.sqrt(dx * dx + dy * dy)
+		local angle = math.deg(math.atan2(dy, dx))
+		local mx, my = (x1 + x2) / 2, (y1 + y2) / 2
+		part(lineName .. "Outline", mx, my, length, thickness + 5, BLACK, angle, (thickness + 5) / 2, false)
+		return part(lineName, mx, my, length, thickness, color, angle, thickness / 2, false)
+	end
+
+	if kind == "upgrade" then
+		strokeLine("Base", 10, 55, 55, 55, 4, WHITE)
+		part("BarOne", 18, 45, 9, 17, accent, 0, 3)
+		part("BarTwo", 32, 38, 9, 31, main, 0, 3)
+		part("BarThree", 46, 29, 9, 49, accent, 0, 3)
+		strokeLine("Trend", 13, 35, 44, 13, 5, WHITE)
+		strokeLine("ArrowHeadA", 44, 13, 43, 26, 4, WHITE)
+		strokeLine("ArrowHeadB", 44, 13, 31, 14, 4, WHITE)
+	elseif kind == "index" then
+		part("LeftPage", 23, 33, 23, 38, WHITE, -4, 5)
+		part("RightPage", 42, 33, 23, 38, accent, 4, 5)
+		strokeLine("Spine", 32, 17, 32, 59, 4, BLACK)
+		strokeLine("LeftLineA", 17, 31, 27, 31, 2.5, main)
+		strokeLine("LeftLineB", 17, 40, 27, 40, 2.5, main)
+		strokeLine("RightLineA", 37, 31, 47, 31, 2.5, main)
+		strokeLine("RightLineB", 37, 40, 47, 40, 2.5, main)
+	elseif kind == "backpack" then
+		part("Bag", 32, 39, 39, 38, main, 0, 9)
+		part("Pocket", 32, 48, 25, 16, accent, 0, 5)
+		part("Handle", 32, 14, 21, 12, accent, 0, 5)
+		part("HandleCutout", 32, 15, 10, 5, BLACK, 0, 3, false)
+		strokeLine("LeftStrap", 10, 29, 16, 54, 5, WHITE)
+		strokeLine("RightStrap", 54, 29, 48, 54, 5, WHITE)
+		strokeLine("PocketSeam", 22, 46, 42, 46, 2.5, WHITE)
+	elseif kind == "fruit" then
+		part("FruitLeft", 25, 40, 28, 34, main, -8, 15)
+		part("FruitRight", 40, 40, 28, 34, accent, 8, 15)
+		strokeLine("Stem", 32, 20, 35, 10, 4, Color3.fromRGB(105, 65, 30))
+		part("Leaf", 43, 15, 19, 9, M.COLOR.green[1], -28, 6)
+		part("Shine", 18, 34, 6, 11, WHITE, -25, 3, false)
+	elseif kind == "modes" then
+		strokeLine("BladeA", 13, 51, 49, 15, 5, WHITE)
+		strokeLine("BladeB", 15, 15, 51, 51, 5, accent)
+		strokeLine("GuardA", 10, 37, 25, 52, 5, main)
+		strokeLine("GuardB", 39, 12, 54, 27, 5, main)
+		part("HiltA", 10, 55, 10, 10, accent, 45, 3)
+		part("HiltB", 54, 9, 10, 10, WHITE, 45, 3)
+	elseif kind == "home" then
+		strokeLine("RoofLeft", 8, 31, 32, 10, 6, WHITE)
+		strokeLine("RoofRight", 32, 10, 56, 31, 6, WHITE)
+		part("House", 32, 42, 38, 30, main, 0, 5)
+		part("Door", 32, 50, 12, 22, accent, 0, 3)
+		part("WindowLeft", 20, 39, 7, 7, WHITE, 0, 2)
+		part("WindowRight", 44, 39, 7, 7, WHITE, 0, 2)
+	elseif kind == "settings" then
+		for i = 0, 7 do
+			local angle = i * 45
+			local rad = math.rad(angle)
+			local x = 32 + math.cos(rad) * 23
+			local y = 32 + math.sin(rad) * 23
+			part("Tooth" .. i, x, y, 13, 11, main, angle, 3)
+		end
+		part("Gear", 32, 32, 37, 37, accent, 0, 18)
+		part("GearHole", 32, 32, 15, 15, BLACK, 0, 7, false)
+		part("GearCore", 32, 32, 7, 7, WHITE, 0, 3, false)
+	elseif kind == "coin" then
+		part("Coin", 32, 32, 43, 43, main, 0, 22)
+		part("CoinInner", 32, 32, 29, 29, accent, 0, 15)
+		part("CoinMark", 32, 32, 7, 21, WHITE, 0, 3, false)
+	elseif kind == "gem" then
+		part("GemShadow", 32, 34, 38, 38, BLACK, 45, 5, false)
+		part("Gem", 32, 30, 35, 35, main, 45, 5)
+		strokeLine("GemFacet", 18, 28, 46, 28, 2.5, WHITE)
+		strokeLine("GemCut", 32, 17, 32, 45, 2.5, accent)
+	end
+	return root
+end
+
 local function rays(parent, cx, cy, size, z, col)
 	local r = art(parent, "Rays", M.ART.rays, cx, cy, size, z, 0.1)
 	r.ImageColor3 = col or WHITE; r:SetAttribute("Spin", true)
@@ -688,7 +799,11 @@ function M.hud(parent, cfg)
 	for i, d in ipairs(list) do
 		shadow(s, "Tile" .. d.label, 0, (i - 1) * STEP, TILE, 110, 16, 2)
 		local b = button(s, "Tile" .. d.label, 0, (i - 1) * STEP, TILE, 110, 16, d.color or M.COLOR.hudBlue, 3, { action = "open", offer = d.opens, lip = 6, studs = 0.72 })
-		art(b, "Icon", d.icon, TILE / 2, 40, 86, b.ZIndex + 1)
+		if d.icon then
+			art(b, "Icon", d.icon, TILE / 2, 40, 86, b.ZIndex + 1)
+		elseif d.glyph then
+			vectorGlyph(b, "Icon", d.glyph, TILE / 2, 40, 66, d.color or M.COLOR.hudBlue, b.ZIndex + 1)
+		end
 		text(b, "Label", d.label, TILE / 2, 85, 21, b.ZIndex + 2)   -- one size and height on every square, so the rail reads as a set
 		if d.tag then
 			local t = rect(b, "Tag", TILE - 46, -12, 58, 26, 8, b.ZIndex + 3, hex("FF1F2A")); ink(t, 3); t:SetAttribute("Wiggle", 0)
@@ -855,6 +970,6 @@ function M.live(gui, on)
 end
 
 -- Piezas de estilo para construir HUD propio con la misma estética (uso del proyecto).
-M.helpers = { new = new, round = round, ink = ink, grad = grad, rect = rect, text = text, shadow = shadow, sticker = sticker, button = button, studs = studs, art = art }
+M.helpers = { new = new, round = round, ink = ink, grad = grad, rect = rect, text = text, shadow = shadow, sticker = sticker, button = button, studs = studs, art = art, glyph = vectorGlyph }
 
 return M

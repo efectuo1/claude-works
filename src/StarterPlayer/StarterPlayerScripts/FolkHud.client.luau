@@ -465,19 +465,19 @@ local left = M.hud(pg, {
 	buttons = {
 		{ label = "TIENDA", icon = M.ART.shop, color = M.COLOR.hudShop, opens = "FolkTienda" },
 		{ label = "RANGO", icon = M.ART.rebirth, color = M.COLOR.hudPurple, opens = "FolkRango" },
-		{ label = "MEJORAS", icon = UiAssets.get("mejoras") or M.ART.star, color = M.COLOR.lime, opens = "FolkMejoras" },
-		{ label = "ÍNDICE", icon = UiAssets.get("indice") or M.ART.star, color = M.COLOR.hudBlue, opens = "FolkIndice" },
-			{ label = "MOCHILA", icon = UiAssets.get("mochila") or M.ART.star, color = M.COLOR.amber, opens = "FolkMochila" },
+		{ label = "MEJORAS", icon = UiAssets.get("mejoras"), glyph = "upgrade", color = M.COLOR.lime, opens = "FolkMejoras" },
+		{ label = "ÍNDICE", icon = UiAssets.get("indice"), glyph = "index", color = M.COLOR.hudBlue, opens = "FolkIndice" },
+			{ label = "MOCHILA", icon = UiAssets.get("mochila"), glyph = "backpack", color = M.COLOR.amber, opens = "FolkMochila" },
 	},
 })
 local right = M.hud(pg, {
 	name = "FolkHudRight",
 	buttons = {
-		{ label = "FRUTAS", icon = UiAssets.get("frutas") or M.ART.star, color = M.COLOR.orange, opens = "FolkFrutas" },
-		{ label = "MODOS", icon = UiAssets.get("modos") or M.ART.star, color = M.COLOR.purple, opens = "FolkModos" },
+		{ label = "FRUTAS", icon = UiAssets.get("frutas"), glyph = "fruit", color = M.COLOR.orange, opens = "FolkFrutas" },
+		{ label = "MODOS", icon = UiAssets.get("modos"), glyph = "modes", color = M.COLOR.purple, opens = "FolkModos" },
 		{ label = "PREMIOS", icon = M.ART.gift, color = M.COLOR.amber, opens = "FolkPremios" },
-		{ label = "INICIO", icon = UiAssets.get("inicio") or M.ART.star, color = M.COLOR.pink, opens = "FolkInicio" },
-		{ label = "AJUSTES", icon = UiAssets.get("ajustes") or M.ART.star, color = M.COLOR.crimson, opens = "FolkAjustes" },
+		{ label = "INICIO", icon = UiAssets.get("inicio"), glyph = "home", color = M.COLOR.pink, opens = "FolkInicio" },
+		{ label = "AJUSTES", icon = UiAssets.get("ajustes"), glyph = "settings", color = M.COLOR.crimson, opens = "FolkAjustes" },
 	},
 })
 right.Root.AnchorPoint = Vector2.new(1, 0.5)
@@ -543,6 +543,12 @@ H.ink(walletCard, 4)
 local function coinImage(shape: GuiObject, key: string)
 	local id = UiAssets.get(key)
 	if id == nil then
+		local glyphKind = if key == "coin" then "coin" else "gem"
+		local palette = if key == "coin" then M.COLOR.gold else M.COLOR.green
+		H.glyph(walletCard, "Fallback_" .. key, glyphKind,
+			shape.Position.X.Offset + shape.Size.X.Offset / 2,
+			shape.Position.Y.Offset + shape.Size.Y.Offset / 2,
+			38, palette, 5)
 		return
 	end
 	shape.Visible = false
