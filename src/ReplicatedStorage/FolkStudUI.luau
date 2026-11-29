@@ -852,7 +852,7 @@ function M.show(gui, on)
 	local turn = (gui:GetAttribute("ShowTurn") or 0) + 1
 	gui:SetAttribute("ShowTurn", turn)
 	local blur = blurEffect()
-	local blurTarget = if on and M.PREFERENCES.blurEnabled and not M.PREFERENCES.reducedMotion and not GuiService.ReducedMotionEnabled then 18 else 0
+	local blurTarget = if on and M.PREFERENCES.blurEnabled then 18 else 0
 	if M.PREFERENCES.reducedMotion or GuiService.ReducedMotionEnabled then
 		blur.Size = blurTarget
 	else
@@ -861,6 +861,9 @@ function M.show(gui, on)
 	if on then
 		gui.Enabled = true
 		M.pop(gui)
+	elseif M.PREFERENCES.reducedMotion or GuiService.ReducedMotionEnabled then
+		gui.Root.Stage.Pop.Scale = 1
+		gui.Enabled = false
 	else
 		local tw = TS:Create(gui.Root.Stage.Pop, TweenInfo.new(0.13, Enum.EasingStyle.Back, Enum.EasingDirection.In), { Scale = 0.8 })
 		-- reopening during the close wins
@@ -873,21 +876,19 @@ function M.setReducedMotion(enabled)
 	if M.PREFERENCES.reducedMotion then
 		local blur = Lighting:FindFirstChild("FolkStudBlur")
 		if blur and blur:IsA("BlurEffect") then
-			blur.Size = 0
+			-- Preserve the selected blur preference, but snap to its value without a tween.
+			blur.Size = if M.PREFERENCES.blurEnabled then 18 else 0
 		end
 	end
 end
 function M.setBlurEnabled(enabled)
 	M.PREFERENCES.blurEnabled = enabled == true
-	if not M.PREFERENCES.blurEnabled then
-		local blur = Lighting:FindFirstChild("FolkStudBlur")
-		if blur and blur:IsA("BlurEffect") then
-			if M.PREFERENCES.reducedMotion or GuiService.ReducedMotionEnabled then
-				blur.Size = 0
-			else
-				TS:Create(blur, TweenInfo.new(0.2), { Size = 0 }):Play()
-			end
-		end
+	local blur = blurEffect()
+	local target = if M.PREFERENCES.blurEnabled then 18 else 0
+	if M.PREFERENCES.reducedMotion or GuiService.ReducedMotionEnabled then
+		blur.Size = target
+	else
+		TS:Create(blur, TweenInfo.new(0.2), { Size = target }):Play()
 	end
 end
 function M.hudLive(hud, screens)
