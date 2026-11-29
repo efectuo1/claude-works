@@ -828,7 +828,7 @@ def mejorar_astilleros_brava_v49(b):
         d.surface([(x,y, G+12),(x+(-5 if idx%2 else 5),y,G+10),
                    (x,y,G+7),(x+(-3 if idx%2 else 3),y,G+9)],
                   [(0,1,2),(0,2,3)],"tela_roja" if idx==0 else "turquesa")
-        d.annulus(2.2,2.8,G+0.1,0.18,"bronce",24)
+        d.annulus(2.2,2.8,G+0.1,0.18,"bronce",24,loc=(x,y))
     d.commit("PORTUARIO")
     return b
 
