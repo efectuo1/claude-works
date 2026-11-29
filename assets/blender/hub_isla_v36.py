@@ -5814,6 +5814,8 @@ V25_SKY_STONE = (196, 209, 195)
 V25_SKY_OLD = (133, 146, 119)
 V25_SKY_GOLD = (213, 171, 75)
 V25_SKY_GOLD_LIGHT = (241, 211, 126)
+# Compatibilidad: Altonube reutiliza el oro oscuro ya definido en la paleta V22.
+V25_SKY_GOLD_DARK = V22_SKY_GOLD_DARK
 V25_SKY_CLIFF = (99, 127, 139)
 V25_SKY_CLOUD = (220, 237, 244)
 V25_SKY_LEAF = (66, 122, 91)
