@@ -744,7 +744,8 @@ def mejorar_astilleros_brava_v49(b):
         for r in (18,27,36):
             x1,y1=_rot2(-3.3,r,ac-PI/2)
             x2,y2=_rot2(3.3,r,ac-PI/2)
-            d.beam((x1,y1,G+2.5),(0,(r-25.5),G+5.0),0.35,"marfil")
+            cx,cy=_rot2(0,r-25.5,ac-PI/2)
+            d.beam((x1,y1,G+2.5),(cx,cy,G+5.0),0.35,"marfil")
             d.beam((0,(r-25.5),G+5.0),(x2,y2,G+2.5),0.35,"marfil")
 
     # Astillero B: costillas de casco de gran escala, quilla, baos y andamios.
