@@ -742,8 +742,8 @@ def mejorar_astilleros_brava_v49(b):
                 x,y=_rot2(side*3.35,r,ac-PI/2)
                 d.cyl(0.25,0.25,2.2,(x,y,G+0.8),"bronce",6)
         for r in (18,27,36):
-            x1,y1=_rot2(-3.3,r,ac-PI/2)
-            x2,y2=_rot2(3.3,r,ac-PI/2)
+            x1,y1=_rot2(-3.3,r-25.5,ac-PI/2)
+            x2,y2=_rot2(3.3,r-25.5,ac-PI/2)
             cx,cy=_rot2(0,r-25.5,ac-PI/2)
             d.beam((x1,y1,G+2.5),(cx,cy,G+5.0),0.35,"marfil")
             d.beam((0,(r-25.5),G+5.0),(x2,y2,G+2.5),0.35,"marfil")
