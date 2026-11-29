@@ -633,6 +633,9 @@ PAL.update({
 
 
 def mejorar_bosque_espectral_v49(b):
+    # La altura base G está definida localmente en isla_bosque_espectral();
+    # se vuelve a declarar aquí porque esta mejora se ejecuta después de esa función.
+    G = 1.5
     d = _DetailBatch(b)
 
     # Velas fantasmales grandes, rasgadas y trianguladas: ahora la silueta se lee a distancia.
