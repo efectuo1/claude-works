@@ -8,6 +8,7 @@
 
 	Art values are an image id string, or { id = "rbxassetid://...", rot = 40, scale = 1.2 } for art that needs turning, such as long swords. ]]
 local M = {}
+M.PREFERENCES = { reducedMotion = false, blurEnabled = true }
 local TS = game:GetService("TweenService")
 local Lighting = game:GetService("Lighting")
 local RunService, GuiService = game:GetService("RunService"), game:GetService("GuiService")
@@ -101,7 +102,6 @@ local function vectorGlyph(parent, name, kind, cx, cy, size, palette, z)
 		ZIndex = z or 5,
 	}, parent)
 	local baseZ = z or 5
-
 	local function part(partName, x, y, w, h, color, rotation, radius, outline)
 		local f = new("Frame", {
 			Name = partName,
@@ -118,7 +118,6 @@ local function vectorGlyph(parent, name, kind, cx, cy, size, palette, z)
 		end
 		return f
 	end
-
 	local function strokeLine(lineName, x1, y1, x2, y2, thickness, color)
 		local dx, dy = x2 - x1, y2 - y1
 		local length = math.sqrt(dx * dx + dy * dy)
@@ -127,7 +126,6 @@ local function vectorGlyph(parent, name, kind, cx, cy, size, palette, z)
 		part(lineName .. "Outline", mx, my, length, thickness + 5, BLACK, angle, (thickness + 5) / 2, false)
 		return part(lineName, mx, my, length, thickness, color, angle, thickness / 2, false)
 	end
-
 	if kind == "upgrade" then
 		strokeLine("Base", 10, 55, 55, 55, 4, WHITE)
 		part("BarOne", 18, 45, 9, 17, accent, 0, 3)
@@ -398,7 +396,11 @@ local function setRow(f, have, need, state, secs)
 	local track = f.Track
 	track.Fill.Visible = frac > 0
 	local size = UDim2.fromOffset(math.max(28, frac * track.Size.X.Offset), 28)
-	if secs then TS:Create(track.Fill, TweenInfo.new(secs, Enum.EasingStyle.Quad), { Size = size }):Play() else track.Fill.Size = size end
+	if secs and not M.PREFERENCES.reducedMotion and not GuiService.ReducedMotionEnabled then
+		TS:Create(track.Fill, TweenInfo.new(secs, Enum.EasingStyle.Quad), { Size = size }):Play()
+	else
+		track.Fill.Size = size
+	end
 	f.Count.Text = have .. "/" .. need
 	f.Claim.Visible = state == "ready"; f.Go.Visible = state == "go"; f.Done.Visible = state == "done"
 	f.Rays.Visible = state == "ready" or f:GetAttribute("Hero") == true
@@ -452,7 +454,12 @@ function M.setQuest(gui, id, have, need, state)
 	if not f then return end
 	have, need = have or tonumber(f.Count.Text:match("^%d+")), need or tonumber(f.Count.Text:match("%d+$"))
 	setRow(f, have, need, state, 0.3)
-	if state == "done" then f.Lift.Scale = 1.04; TS:Create(f.Lift, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play() end
+	if state == "done" and not M.PREFERENCES.reducedMotion and not GuiService.ReducedMotionEnabled then
+		f.Lift.Scale = 1.04
+		TS:Create(f.Lift, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	elseif state == "done" then
+		f.Lift.Scale = 1
+	end
 end
 
 ------------------------------------------------------------------ item screens: tiles scroll on the left, and the selected item's card stays on the right
@@ -549,7 +556,12 @@ function M.selectItem(gui, id, quiet)
 		setArt(f.Rewards.Item, A("RewardId") or "", 0, 1, 52)
 		f.Rewards.Value.Text = A("RewardText") or ""
 	end
-	if not quiet then f.Lift.Scale = 1.04; TS:Create(f.Lift, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play() end
+	if not quiet and not M.PREFERENCES.reducedMotion and not GuiService.ReducedMotionEnabled then
+		f.Lift.Scale = 1.04
+		TS:Create(f.Lift, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	else
+		f.Lift.Scale = 1
+	end
 end
 
 function M.backpack(parent, cfg)
@@ -818,10 +830,13 @@ function M.setBar(gui, frac, secs)
 	if not bar then return end
 	local w = math.max(5, math.floor(math.clamp(frac, 0, 1) * bar:GetAttribute("BarWidth") + 0.5))
 	local a, b = UDim2.new(0, w, 1, 0), UDim2.new(0, w + 4, 1, 0)
-	if secs then
+	if secs and not M.PREFERENCES.reducedMotion and not GuiService.ReducedMotionEnabled then
 		TS:Create(bar.Fill, TweenInfo.new(secs, Enum.EasingStyle.Quad), { Size = a }):Play()
 		TS:Create(bar.FillEdge, TweenInfo.new(secs, Enum.EasingStyle.Quad), { Size = b }):Play()
-	else bar.Fill.Size = a; bar.FillEdge.Size = b end
+	else
+		bar.Fill.Size = a
+		bar.FillEdge.Size = b
+	end
 end
 
 ------------------------------------------------------------------ runtime
@@ -829,6 +844,10 @@ local BACK = TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 local QUICK = TweenInfo.new(0.07, Enum.EasingStyle.Quad)
 function M.pop(gui)
 	local p = gui.Root.Stage.Pop
+	if M.PREFERENCES.reducedMotion or GuiService.ReducedMotionEnabled then
+		p.Scale = 1
+		return
+	end
 	p.Scale = 0.8
 	TS:Create(p, TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 	-- the cards then pop in one after another
@@ -849,15 +868,44 @@ end
 function M.show(gui, on)
 	local turn = (gui:GetAttribute("ShowTurn") or 0) + 1
 	gui:SetAttribute("ShowTurn", turn)
-	TS:Create(blurEffect(), TweenInfo.new(0.25), { Size = on and 18 or 0 }):Play()
+	local blur = blurEffect()
+	local blurTarget = if on and M.PREFERENCES.blurEnabled then 18 else 0
+	if M.PREFERENCES.reducedMotion or GuiService.ReducedMotionEnabled then
+		blur.Size = blurTarget
+	else
+		TS:Create(blur, TweenInfo.new(0.25), { Size = blurTarget }):Play()
+	end
 	if on then
 		gui.Enabled = true
 		M.pop(gui)
+	elseif M.PREFERENCES.reducedMotion or GuiService.ReducedMotionEnabled then
+		gui.Root.Stage.Pop.Scale = 1
+		gui.Enabled = false
 	else
 		local tw = TS:Create(gui.Root.Stage.Pop, TweenInfo.new(0.13, Enum.EasingStyle.Back, Enum.EasingDirection.In), { Scale = 0.8 })
 		-- reopening during the close wins
 		tw.Completed:Once(function() if gui:GetAttribute("ShowTurn") == turn then gui.Enabled = false end end)
 		tw:Play()
+	end
+end
+function M.setReducedMotion(enabled)
+	M.PREFERENCES.reducedMotion = enabled == true
+	if M.PREFERENCES.reducedMotion then
+		local blur = Lighting:FindFirstChild("FolkStudBlur")
+		if blur and blur:IsA("BlurEffect") then
+			-- Preserve the selected blur preference, but snap to its value without a tween.
+			blur.Size = if M.PREFERENCES.blurEnabled then 18 else 0
+		end
+	end
+end
+function M.setBlurEnabled(enabled)
+	M.PREFERENCES.blurEnabled = enabled == true
+	local blur = blurEffect()
+	local target = if M.PREFERENCES.blurEnabled then 18 else 0
+	if M.PREFERENCES.reducedMotion or GuiService.ReducedMotionEnabled then
+		blur.Size = target
+	else
+		TS:Create(blur, TweenInfo.new(0.2), { Size = target }):Play()
 	end
 end
 function M.hudLive(hud, screens)
@@ -886,10 +934,29 @@ function M.live(gui, on)
 			local icon = b:FindFirstChild("Icon")
 			local base = icon and icon.Rotation or 0
 			local function tilt(v) if icon then TS:Create(icon, BACK, { Rotation = base + v }):Play() end end
-			b.MouseEnter:Connect(function() to(1.06); tilt(8) end)
-			b.MouseLeave:Connect(function() to(1); tilt(0) end)
-			b.MouseButton1Down:Connect(function() to(0.94, QUICK) end)
-			b.MouseButton1Up:Connect(function() to(1.06) end)
+			b.MouseEnter:Connect(function()
+				if M.PREFERENCES.reducedMotion or GuiService.ReducedMotionEnabled then return end
+				to(1.06); tilt(8)
+			end)
+			b.MouseLeave:Connect(function()
+				if M.PREFERENCES.reducedMotion or GuiService.ReducedMotionEnabled then
+					pop.Scale = 1
+					if icon then icon.Rotation = base end
+				else
+					to(1); tilt(0)
+				end
+			end)
+			b.MouseButton1Down:Connect(function()
+				if not M.PREFERENCES.reducedMotion and not GuiService.ReducedMotionEnabled then to(0.94, QUICK) end
+			end)
+			b.MouseButton1Up:Connect(function()
+				if M.PREFERENCES.reducedMotion or GuiService.ReducedMotionEnabled then
+					pop.Scale = 1
+					if icon then icon.Rotation = base end
+				else
+					to(1.06)
+				end
+			end)
 			local action, sec = b:GetAttribute("Action"), b:GetAttribute("Jump")
 			if action then
 				b.Activated:Connect(function()
@@ -902,8 +969,14 @@ function M.live(gui, on)
 					local k = scroll.AbsoluteSize.Y / math.max(scroll.Size.Y.Offset, 1)
 					local goal = scroll.CanvasPosition.Y + (scroll.Content[sec].AbsolutePosition.Y - scroll.AbsolutePosition.Y) / k - 8
 					jumping = true; select(sec)
-					local tw = TS:Create(scroll, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { CanvasPosition = Vector2.new(0, math.max(goal, 0)) })
-					tw.Completed:Once(function() jumping = false end); tw:Play()
+					local target = Vector2.new(0, math.max(goal, 0))
+					if M.PREFERENCES.reducedMotion or GuiService.ReducedMotionEnabled then
+						scroll.CanvasPosition = target
+						jumping = false
+					else
+						local tw = TS:Create(scroll, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { CanvasPosition = target })
+						tw.Completed:Once(function() jumping = false end); tw:Play()
+					end
 				end)
 			end
 		end
@@ -925,13 +998,27 @@ function M.live(gui, on)
 		select(tabs[1]:GetAttribute("Jump"))
 	end
 	-- the camera's size is near zero for a moment at Play start, so this reruns on every change and only ever touches Fit
+	local cameraConnection
 	local function fit()
-		local v = workspace.CurrentCamera.ViewportSize
+		local camera = workspace.CurrentCamera
+		if camera == nil then return end
+		local v = camera.ViewportSize
 		local ref = gui:GetAttribute("FitHeight")
-		root.Fit.Scale = ref and math.clamp(v.Y / ref, 0.6, 1) or math.min(1, v.Y / gui:GetAttribute("NeedH"), (v.X - 16) / gui:GetAttribute("NeedW"))
+		root.Fit.Scale = ref and math.clamp(v.Y / ref, 0.6, 1) or math.min(1, v.Y / gui:GetAttribute("NeedH"), math.max(0.4, (v.X - 16) / gui:GetAttribute("NeedW")))
 	end
-	fit()
-	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+	local function bindCamera()
+		if cameraConnection then
+			cameraConnection:Disconnect()
+			cameraConnection = nil
+		end
+		local camera = workspace.CurrentCamera
+		if camera ~= nil then
+			fit()
+			cameraConnection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+		end
+	end
+	bindCamera()
+	workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(bindCamera)
 	-- idle life: everything is found by attribute, and it only runs while this screen is open
 	local spin, float, wiggle, beat, glint, turn, slide = {}, {}, {}, {}, {}, {}, {}
 	for _, o in ipairs(gui:GetDescendants()) do
@@ -948,14 +1035,23 @@ function M.live(gui, on)
 		end
 		if o:GetAttribute("Reveal") and o.Name:sub(-6) ~= "Shadow" and not o:GetAttribute("Beat") and not o:GetAttribute("NoHover") then
 			local l = o:FindFirstChild("Lift")
-			o.MouseEnter:Connect(function() TS:Create(l, BACK, { Scale = 1.03 }):Play() end)
-			o.MouseLeave:Connect(function() TS:Create(l, BACK, { Scale = 1 }):Play() end)
+			o.MouseEnter:Connect(function()
+				if M.PREFERENCES.reducedMotion or GuiService.ReducedMotionEnabled then return end
+				TS:Create(l, BACK, { Scale = 1.03 }):Play()
+			end)
+			o.MouseLeave:Connect(function()
+				if M.PREFERENCES.reducedMotion or GuiService.ReducedMotionEnabled then
+					l.Scale = 1
+				else
+					TS:Create(l, BACK, { Scale = 1 }):Play()
+				end
+			end)
 		end
 	end
 	if not GuiService.ReducedMotionEnabled then
 		local GOLD = hex("FFE600")
 		RunService.RenderStepped:Connect(function()
-			if not gui.Enabled then return end
+			if not gui.Enabled or M.PREFERENCES.reducedMotion or GuiService.ReducedMotionEnabled then return end
 			local t = os.clock()
 			for _, o in ipairs(spin) do o.Rotation = (t * 22) % 360 end
 			for i, o in ipairs(float) do o.Position = UDim2.fromOffset(o.Position.X.Offset, o:GetAttribute("Float") + math.sin(t * 2 + i) * 4) end
