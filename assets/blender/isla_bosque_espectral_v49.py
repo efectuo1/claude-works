@@ -642,7 +642,7 @@ def mejorar_bosque_espectral_v49(b):
     ]
     for index,(my,mast_x,height,width,base_z) in enumerate(sails):
         mast_y=my
-        d.beam((mast_x,mast_y,G),(mast_x,mast_y,G+height+4),0.72,"madera_clara")
+        d.beam((mast_x,mast_y,G),(mast_x,mast_y,G+base_z+height+2),0.72,"madera_clara")
         d.beam((mast_x-width*0.62,mast_y,G+base_z+height*0.2),
                (mast_x+width*0.62,mast_y,G+base_z+height*0.2),0.42,"plata")
         # Paño irregular con borde dentado, compuesto por triangulos para dar volumen visual.
