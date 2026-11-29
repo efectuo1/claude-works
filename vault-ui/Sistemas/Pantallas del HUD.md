@@ -8,18 +8,28 @@ Dos barras de botones, con cinco accesos cada una:
 - Izquierda: TIENDA, RANGO, MEJORAS, ÍNDICE y MOCHILA.
 - Derecha: FRUTAS, MODOS, PREMIOS, INICIO y AJUSTES.
 
-Cada botón abre su ventana. Las secciones que aún no tienen un sistema de juego completo siguen usando avisos informativos y no simulan funciones inexistentes.
+## Ventanas principales
+- TIENDA: cambio oro↔gemas, pases, pociones y pestañas de sección. Las cinco pestañas se distribuyen dentro del ancho del panel.
+- RANGO: ventana del kit con los datos del sistema de progresión.
+- MEJORAS: panel que muestra rango actual, suerte y multiplicadores, coste/requisitos del siguiente rango y potenciador de XP activo. Incluye accesos a RANGO y TIENDA.
+- ÍNDICE: lanzador visual para abrir las demás ventanas registradas.
+- MOCHILA: inventario con cuadrícula, detalle y categorías.
+- FRUTAS: compendio de las cuatro habilidades definidas en Abilities.luau. El orden de teclas 1–4 coincide con CombatClient. El equipamiento de frutas aún no está activo y se indica en pantalla.
+- MODOS: tarjetas de oleadas y jefes con información recibida del servidor.
+- PREMIOS: recompensas diarias y por tiempo, si están disponibles los remotos.
+- INICIO: aviso de bienvenida con instrucciones básicas.
+- AJUSTES: preferencias locales de reducir animaciones y desenfoque de fondo. No incluye controles ficticios de audio o gráficos.
 
-## Ventanas secundarias\n- Tienda: las cinco pestañas están repartidas dentro del ancho de su panel.\n- Avisos: el texto de cuerpo se ajusta a una caja fija y reduce tamaño si es necesario.\n- Inventario: conserva cuadrícula y detalle en un marco de menor anchura; los mensajes de categoría vacía se sustituyen, no se acumulan.\n\n## Distribución adaptable
+## Ventanas y lectura
+- Los avisos compartidos usan cajas de texto que envuelven y reducen el tamaño para evitar desbordamientos.
+- El inventario usa un marco más compacto, nombres/descripciones ajustados y un único mensaje de categoría vacía.
+- El modo de movimiento reducido también evita rebotes, giros, scroll animado y otros efectos decorativos del kit y del HUD.
 
+## Distribución adaptable
 Progreso, monedas, estadísticas y poción activa comparten una capa lógica de 1080 unidades de alto:
-- En escritorio, progreso y estadísticas se colocan hacia el interior del raíl izquierdo; las monedas quedan hacia el interior del raíl derecho.
-- En pantallas estrechas, progreso y monedas se apilan en el centro superior, entre los raíles.
-- Estadísticas y poción activa se apilan en el centro inferior.
-- La escala y la distribución se recalculan al cambiar el tamaño de pantalla, la orientación o la cámara activa.
+- En escritorio, las tarjetas se desplazan hacia el interior de los raíles para dejar espacio a los botones.
+- En pantallas estrechas, progreso y monedas se apilan en el centro superior; estadísticas y poción activa se apilan abajo.
+- La escala y la distribución se recalculan al cambiar cámara, orientación o tamaño de pantalla.
 
-## Ajustes\nLa pantalla AJUSTES contiene dos preferencias locales de sesión: reducir animaciones y activar/desactivar el desenfoque de fondo. Respeta también el ajuste de movimiento reducido del dispositivo. Todavía no muestra controles de volumen o calidad gráfica porque esos sistemas no están implementados en el proyecto.\n\n## Iconografía
-
-El kit dibuja iconos vectoriales nativos para mejoras, índice, mochila, frutas, modos, inicio y ajustes. Las imágenes configuradas en `UiAssets.luau` tienen prioridad; si faltan, se usan los dibujos vectoriales.
-
-Código: [[Sistemas/Textos de secciones]] para los textos. [[Sistemas/Componentes FolkStudUI]] para las piezas.
+## Validación
+Las modificaciones están en ui/folk-icon-system-v3. La revisión estática confirma las referencias y los destinos del índice, pero las pruebas visuales y táctiles reales siguen pendientes de Roblox Studio.
