@@ -816,10 +816,13 @@ function M.setBar(gui, frac, secs)
 	if not bar then return end
 	local w = math.max(5, math.floor(math.clamp(frac, 0, 1) * bar:GetAttribute("BarWidth") + 0.5))
 	local a, b = UDim2.new(0, w, 1, 0), UDim2.new(0, w + 4, 1, 0)
-	if secs then
+	if secs and not M.PREFERENCES.reducedMotion and not GuiService.ReducedMotionEnabled then
 		TS:Create(bar.Fill, TweenInfo.new(secs, Enum.EasingStyle.Quad), { Size = a }):Play()
 		TS:Create(bar.FillEdge, TweenInfo.new(secs, Enum.EasingStyle.Quad), { Size = b }):Play()
-	else bar.Fill.Size = a; bar.FillEdge.Size = b end
+	else
+		bar.Fill.Size = a
+		bar.FillEdge.Size = b
+	end
 end
 
 ------------------------------------------------------------------ runtime
