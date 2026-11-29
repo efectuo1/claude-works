@@ -8974,14 +8974,13 @@ def v45_house(root, name, x, y, yaw, w, d, h, wall, roof, trim, floors=1, dome=N
             (0, 0, z + floor_h * 0.5), wall, g, bevel=0.0, rough=0.82)
         box(f"{name}_Friso{floor}", (w + 1.5, d + 1.5, 1.1),
             (0, 0, z + 1.0), trim, g, bevel=0.0)
-        for sx in (-1, 1):
-            for col in range(max(1, int(w // 12))):
-                wx = -w * 0.32 + col * (w * 0.64 / max(1, int(w // 12) - 1))
-                box(f"{name}_VentanaMarco", (3.4, 0.75, 4.2),
-                    (wx, -d * 0.5 - 0.35, z + floor_h * 0.56), trim, g, bevel=0.0)
-                box(f"{name}_Ventana", (2.4, 0.35, 3.1),
-                    (wx, -d * 0.5 - 0.78, z + floor_h * 0.56), V45_AZURE_LIGHT, g,
-                    bevel=0.0, glow=0.25, rough=0.35)
+        for col in range(max(1, int(w // 12))):
+            wx = -w * 0.32 + col * (w * 0.64 / max(1, int(w // 12) - 1))
+            box(f"{name}_VentanaMarco", (3.4, 0.75, 4.2),
+                (wx, -d * 0.5 - 0.35, z + floor_h * 0.56), trim, g, bevel=0.0)
+            box(f"{name}_Ventana", (2.4, 0.35, 3.1),
+                (wx, -d * 0.5 - 0.78, z + floor_h * 0.56), V45_AZURE_LIGHT, g,
+                bevel=0.0, glow=0.25, rough=0.35)
         for side in (-1, 1):
             box(f"{name}_Contrafuerte", (1.3, 1.4, floor_h + 0.5),
                 (side * (w * 0.5 - 1.0), -d * 0.5 + 2.0, z + floor_h * 0.5),
@@ -9144,7 +9143,7 @@ def v45_alabasta_island(seed):
     for side in (-1,1):
         v13_open_building(root, f"V45_Alubarna_Galeria{side}", 111, side*105,
                           70, 30, 18, V45_SAND, V45_BRASS, V45_SAND_DARK,
-                          front="south" if side<0 else "north", columns=4)
+                          front="south", columns=4)
 
     # Oasis de caravanas al norte-oeste, separado del tejido urbano.
     ground(root, "V45_Arabasta_OasisArena", -103, 226, 73, V45_SAND_PALE, seed+8,
@@ -9164,7 +9163,7 @@ def v45_alabasta_island(seed):
     # Templo enterrado y pirámide de las ruinas orientales.
     pyramid(root, 305, 214, 39, yaw=0.25)
     v9_wall_path(root, "V45_Arabasta_RuinasMuro",
-                 [(242,183),(264,156),(337,158),(365,193),(359,260),(300,276),(242,252),(242,183)],
+                 [(232,166),(252,146),(310,148),(333,183),(330,232),(286,248),(236,228),(232,166)],
                  height=12, thickness=5, rgb=V45_SAND_DARK, trim=V45_BRASS, crenels=False)
     for i,(x,y) in enumerate(((258,178),(350,178),(350,250),(258,250))):
         v11_dome_tower(root,f"V45_Arabasta_Obelisco{i}",x,y,radius=4.2,height=18,
