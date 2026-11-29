@@ -1301,8 +1301,9 @@ refreshModesWindow = function()
 
 		if modesGui.Enabled then
 			local currentLevel = math.max(1, math.floor(attributeNumber("Level")))
-			local body = modesGui:FindFirstChild("Body", true)
-			local status = modesGui:FindFirstChild("Status", true)
+			local bossCard = modesGui:FindFirstChild("Jefes", true)
+			local body = if bossCard then bossCard:FindFirstChild("Body") else nil
+			local status = if bossCard then bossCard:FindFirstChild("Status") else nil
 			local rows: { { name: string, minLevel: number, locked: boolean } } = {}
 			if okList and type(list) == "table" then
 				for _, boss in list do
