@@ -9642,13 +9642,14 @@ def v45_marineford_island(seed):
               V45_MARINE,V45_MARINE_LIGHT,markers=V45_RED)
 
     # El cuartel general ocupa una meseta posterior, elevada y fortificada.
-    v11_raised_platform(root,"V45_Marineford_MesetaHQ",287,15,115,53,V45_MARINE_DARK,V45_MARINE_LIGHT)
+    v11_raised_platform(root,"V45_Marineford_MesetaHQ",287,15,125,53,V45_MARINE_DARK,V45_MARINE_LIGHT)
     v45_marine_hq(root,287,15)
-    hq_top=sgroup(root,"V45_Marineford_HQMurallaElevada",(0,0,56.0))
+    hq_top=sgroup(root,"V45_Marineford_HQMurallaElevada",(287,15,56.0))
+    hq_top.scale=(0.85,0.85,1.0)
     v9_wall_path(hq_top,"V45_Marineford_HQMuralla",
-                 [(200,-82),(374,-82),(388,-68),(388,96),(374,112),(200,112),(188,96),(188,-68),(200,-82)],
+                 [(-87,-97),(87,-97),(101,-83),(101,81),(87,97),(-87,97),(-99,81),(-99,-83),(-87,-97)],
                  height=31,thickness=10,rgb=V45_MARINE_DARK,trim=V45_GOLD,crenels=True,crenel_step=9)
-    v45_buttress_gate(hq_top,"V45_Marineford_HQGate",194,15,math.pi/2,74,43,
+    v45_buttress_gate(hq_top,"V45_Marineford_HQGate",-93,0,math.pi/2,74,43,
                       V45_MARINE_LIGHT,V45_GOLD,V45_MARINE)
     # Tres tramos enlazados suben desde Oris hasta el umbral del cuartel.
     v13_stair_segment(root,"V45_Marineford_HQEscaleraA",151,-42,0,0,steps=10,run=5.0,rise=2.6,
@@ -9658,7 +9659,7 @@ def v45_marineford_island(seed):
     v13_stair_segment(root,"V45_Marineford_HQEscaleraC",201,8,55,0,steps=5,run=3.0,rise=0.3,
                       width=27,stone=V45_MARINE_LIGHT,rail=V45_GOLD)
     v15_route(hq_top,"V45_Marineford_AscensoHQ",
-              [(194,15),(222,15),(247,15),(278,15)],13,
+              [(-93,0),(-65,0),(-40,0),(-9,0)],13,
               V45_MARINE_DARK,V45_MARINE_LIGHT,markers=V45_GOLD)
 
     # Torres de costa y baterias distribuidas en el arco defensivo.
