@@ -9233,26 +9233,43 @@ def v45_sky_temple(root, x, y):
 
 
 def v45_sky_bridge(root, name, a, b, width, deck, trim, rise=9.0):
-    """Pasarela elevada con tramos, pilares y arcos ligeros entre mesetas."""
+    """Pasarela elevada con tablones, barandillas que siguen el arco y pilares de apoyo."""
     dx,dy=b[0]-a[0],b[1]-a[1]
     length=math.hypot(dx,dy)
     yaw=math.atan2(dy,dx)
     g=sgroup(root,name,((a[0]+b[0])*0.5,(a[1]+b[1])*0.5,0.0),yaw)
     segs=max(8,int(length/12))
+    seg_len=length/segs
+
+    def deck_z(t):
+        return 3.0+rise*math.sin(math.pi*t)
+
     for k in range(segs):
-        t=(k+0.5)/segs
-        z=3.0+rise*math.sin(math.pi*t)
-        box(f"{name}_Tablon{k}",(length/segs+1.2,width,2.0),(-length/2+(k+0.5)*length/segs,0,z),deck,g,bevel=0.0)
+        t0=k/segs
+        t1=(k+1)/segs
+        tm=(t0+t1)*0.5
+        z0,z1=deck_z(t0),deck_z(t1)
+        z=deck_z(tm)
+        angle=math.atan2(z1-z0,seg_len)
+        xm=-length/2+(k+0.5)*seg_len
+        box(f"{name}_Tablon{k}",(seg_len+1.2,width,2.0),(xm,0,z),deck,g,
+            rot=(0,-angle,0),bevel=0.0)
+        for side in (-1,1):
+            box(f"{name}_Baranda{side}_{k}",(seg_len+0.8,0.9,0.8),
+                (xm,side*(width*0.5),z+2.9),trim,g,
+                rot=(0,-angle,0),bevel=0.0)
+
     for side in (-1,1):
-        box(f"{name}_Baranda{side}",(length,width*0.0+0.9,2.0),(0,side*(width*0.5),rise+5),trim,g,bevel=0.0)
         for k in range(segs+1):
             t=k/segs
-            z=3+rise*math.sin(math.pi*t)
-            cyl(f"{name}_Poste{side}_{k}",0.55,3.2,(-length/2+t*length,side*width*0.5,z+2.4),trim,g,verts=8)
+            x=-length/2+t*length
+            z=deck_z(t)
+            cyl(f"{name}_Poste{side}_{k}",0.48,3.4,
+                (x,side*width*0.5,z+1.7),trim,g,verts=8)
     for t in (0.25,0.5,0.75):
-        z=3.0+rise*math.sin(math.pi*t)
+        z=deck_z(t)
         x=-length/2+t*length
-        cyl(f"{name}_Pilar{t}",1.6,z, (x,0,z*0.5),V45_CLOUD_SHADE,g,verts=10)
+        cyl(f"{name}_Pilar{t}",1.6,z,(x,0,z*0.5),V45_CLOUD_SHADE,g,verts=10)
     return g
 
 
