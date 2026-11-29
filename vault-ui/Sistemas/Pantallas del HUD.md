@@ -29,7 +29,7 @@ Dos barras de botones, con cinco accesos cada una:
 Progreso, monedas, estadísticas y poción activa comparten una capa lógica de 1080 unidades de alto:
 - En escritorio, las tarjetas se desplazan hacia el interior de los raíles para dejar espacio a los botones.
 - En pantallas estrechas, progreso y monedas se apilan en el centro superior; estadísticas y poción activa se apilan abajo.
-- La escala y la distribución se recalculan al cambiar cámara, orientación o tamaño de pantalla.
+- La escala y la distribución se recalculan al cambiar cámara, orientación o tamaño de pantalla. La capa de estadísticas cabe también en pantallas bajas en horizontal y el tamaño de las tarjetas se calcula con el corredor libre entre los raíles.
 
 ## Validación
 Las modificaciones están en ui/folk-icon-system-v3. La revisión estática confirma las referencias y los destinos del índice, pero las pruebas visuales y táctiles reales siguen pendientes de Roblox Studio.
