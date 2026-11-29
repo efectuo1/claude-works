@@ -582,11 +582,11 @@ class _DetailBatch:
         world = self.base._xf(verts, (0,0,0), 0, 0, 0)
         self._push(material, world, faces)
 
-    def annulus(self, inner, outer, z, height, material, sides=48):
+    def annulus(self, inner, outer, z, height, material, sides=48, loc=(0.0,0.0)):
         n = max(8, int(sides))
         verts = []
         for radius, level in ((outer,z), (outer,z+height), (inner,z), (inner,z+height)):
-            verts += [(radius*math.cos(2*PI*i/n), radius*math.sin(2*PI*i/n), level) for i in range(n)]
+            verts += [(loc[0]+radius*math.cos(2*PI*i/n), loc[1]+radius*math.sin(2*PI*i/n), level) for i in range(n)]
         faces = []
         for i in range(n):
             j = (i+1)%n
@@ -713,7 +713,7 @@ def mejorar_bosque_espectral_v49(b):
         half=max(2.0,semiancho(y)*0.68)
         d.beam((-half,y,G+0.10),(half,y,G+0.10),0.16,"madera_clara")
     for y in (-48,-30,-12,6,24,42):
-        d.annulus(1.1,1.35,G+0.18,0.11,"amatista",24)
+        d.annulus(1.1,1.35,G+0.18,0.11,"amatista",24,loc=(0,y))
         for side in (-1,1):
             x,y2=_rot2(side*3.8,y,0)
             d.cyl(0.32,0.22,2.8,(x,y2,G+0.2),"menta",8)
@@ -722,9 +722,9 @@ def mejorar_bosque_espectral_v49(b):
     d.beam((-14,-67,G+1),(0,-67,G+23),1.2,"hueso")
     d.beam((14,-67,G+1),(0,-67,G+23),1.2,"hueso")
     d.beam((-14,-67,G+1),(14,-67,G+1),1.0,"plata")
-    d.annulus(5.0,6.0,G+20.0,0.5,"amatista",32)
+    d.annulus(5.0,6.0,G+20.0,0.5,"amatista",32,loc=(0,-67))
     d.cyl(1.6,1.2,2.0,(0,-74,G+1),"oro_viejo",12)
-    d.annulus(3.1,3.7,G+2.0,0.2,"plata",24)
+    d.annulus(3.1,3.7,G+2.0,0.2,"plata",24,loc=(0,-54))
     # Timon decorativo sobre el alcazar de popa.
     d.cyl(0.45,0.45,2.0,(0,-54,G+8),"oro_viejo",10,rx=PI/2)
     for k in range(8):
@@ -767,7 +767,7 @@ def mejorar_bosque_espectral_v49(b):
     d.beam((-11,67,Z2+1),(0,74,Z2+15),1.3,"hueso")
     d.beam((11,67,Z2+1),(0,74,Z2+15),1.3,"hueso")
     d.beam((-11,67,Z2+1),(11,67,Z2+1),1.1,"plata")
-    d.annulus(3.8,4.5,Z2+1,0.45,"amatista",32)
+    d.annulus(3.8,4.5,Z2+1,0.45,"amatista",32,loc=(0,72))
     for x in (-4,-2,0,2,4):
         length=5.0 if x==0 else 3.5
         d.cyl(0.8,0.0,length,(x,70.6,Z2+1),"hueso",5,ry=(0.12 if x>0 else -0.12))
@@ -786,7 +786,7 @@ def mejorar_bosque_espectral_v49(b):
                 d.box(3.6,3.2,2.0,(x,y,Z1),"madera_clara")
                 d.box(4.2,3.8,0.6,(x,y,Z1+2.0),"plata")
                 d.cyl(1.25,0.0,2.3,(x,y,Z1+2.6),"piedra",6)
-                d.annulus(0.8,1.05,Z1+4.5,0.15,"amatista",16)
+                d.annulus(0.8,1.05,Z1+4.5,0.15,"amatista",16,loc=(x,y))
         for y in (-14,4):
             d.cyl(0.55,0.35,5.5,(side*39,y,Z1),"plata",8)
             d.cyl(1.0,0.0,2.0,(side*39,y,Z1+5.5),"amatista",6)
@@ -798,7 +798,7 @@ def mejorar_bosque_espectral_v49(b):
         radius=118 if k%2==0 else 137
         x,y=radius*math.cos(angle)*0.9,radius*math.sin(angle)*1.1
         z=18+(k%3)*7
-        d.annulus(3.8,4.35,z+5.0,0.32,"amatista",24)
+        d.annulus(3.8,4.35,z+5.0,0.32,"amatista",24,loc=(x,y))
         d.beam((x-4,y,z),(x-4,y,z+12),0.55,"hueso")
         d.beam((x+4,y,z),(x+4,y,z+12),0.55,"hueso")
         d.beam((x-4,y,z+12),(x+4,y,z+12),0.55,"plata")
