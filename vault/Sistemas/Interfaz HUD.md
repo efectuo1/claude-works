@@ -4,28 +4,30 @@ actualizado: 2026-11-29
 ---
 # Interfaz HUD
 
-Usa el kit Folk Stud UI. Archivos principales: `ReplicatedStorage/FolkStudUI.luau` y `StarterPlayerScripts/FolkHud.client.luau`.
+El HUD utiliza el kit Folk Stud UI y el script FolkHud.client.luau.
 
 ## Estructura
-- **Raíl izquierdo**: TIENDA, RANGO, MEJORAS, ÍNDICE y MOCHILA.
-- **Raíl derecho**: FRUTAS, MODOS, PREMIOS, INICIO y AJUSTES.
-- **Progreso**: nivel, rango y barra de XP.
-- **Monedas**: oro y gemas.
-- **Estadísticas**: suerte y multiplicadores de oro/gemas del rango.
-- **Poción activa**: multiplicador, tiempo restante y barra de duración.
-- **TIENDA**: cambio oro↔gemas, pases y códigos. Ver [[Sistemas/Tienda y pases]].
-- **MODOS**: tarjetas de oleadas y jefes con información recibida del servidor.
-- Las secciones sin sistema completo siguen mostrando información; no presentan botones de función que no exista.
+- Raíl izquierdo: TIENDA, RANGO, MEJORAS, ÍNDICE y MOCHILA.
+- Raíl derecho: FRUTAS, MODOS, PREMIOS, INICIO y AJUSTES.
+- Progreso: nivel, rango y barra de XP.
+- Monedas: oro y gemas.
+- Estadísticas: suerte y multiplicadores del rango.
+- Poción activa: multiplicador, tiempo restante y barra de duración.
 
-## Distribución adaptable
-La capa de estadísticas usa una altura lógica de 1080 unidades y adapta su anchura al viewport. En escritorio, las tarjetas se colocan hacia el interior para no cubrir los botones laterales. En pantallas estrechas, progreso y monedas se apilan en el corredor central superior; estadísticas y poción activa se apilan abajo. La distribución se recalcula al cambiar cámara, orientación o tamaño de pantalla.
+## Paneles añadidos
+- MEJORAS resume rango, bonificaciones, siguiente requisito y potenciador XP real; enlaza con RANGO y TIENDA.
+- FRUTAS presenta el catálogo de las cuatro habilidades existentes y su desbloqueo por nivel. El sistema para equipar frutas aún no está implementado.
+- ÍNDICE abre directamente las ventanas del juego.
+- AJUSTES permite reducir movimiento y cambiar el desenfoque durante la sesión.
 
-## Ajustes y lectura\nAJUSTES dispone de dos controles funcionales durante la sesión: reducir animaciones de interfaz y activar/desactivar desenfoque. No se muestran controles de sonido o calidad gráfica ficticios. Los avisos y descripciones de inventario se ajustan a cajas con texto envuelto. Las cinco pestañas de tienda caben dentro de su ventana.\n\n## Iconos
-Se usan iconos vectoriales nativos del kit cuando falta un ID de imagen. Los IDs configurados en `Shared/Definitions/UiAssets.luau` tienen prioridad. El pack FOLK externo no está presente en el repositorio.
+## Responsive y accesibilidad
+La capa del HUD adapta la anchura al viewport. En escritorio, progreso, monedas y estadísticas quedan hacia el interior de los raíles; en pantallas estrechas se apilan en el corredor central. El kit vuelve a calcular el ajuste al cambiar cámara o tamaño de pantalla.
 
-## Estado de verificación
-- La documentación anterior registraba comprobaciones parciales en Studio para los raíles, progreso y monedas.
-- Las nuevas modificaciones de iconos y distribución adaptable están en la rama `ui/folk-icon-system-v1`; **aún no están verificadas en Roblox Studio**.
-- La lógica de juego y los remotos del servidor no se han modificado en esta entrega.
+El movimiento reducido evita animaciones decorativas del kit y del HUD. El desenfoque puede activarse/desactivarse. Las preferencias son locales de sesión.
 
-Enlaces: [[Sistemas/Iconos y UiAssets]], [[Referencias/Skill Folk Stud UI]].
+## Límites y verificación
+- No existen todavía controles de audio/calidad gráfica ni equipamiento de frutas; la UI no simula esas funciones.
+- Los cambios de UI están en ui/folk-icon-system-v3, basada en la main que contiene V39.
+- Hay comprobaciones estáticas del código, pero la interfaz todavía debe probarse en Roblox Studio en móvil y escritorio.
+
+Enlaces: Sistemas/Iconos y UiAssets; Referencias/Skill Folk Stud UI.
