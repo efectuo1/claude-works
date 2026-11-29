@@ -25,6 +25,7 @@ if not okAssets then
 end
 local M = require(ReplicatedStorage:WaitForChild("FolkStudUI"))
 local H = M.helpers
+local Label = require(ReplicatedStorage.Ui.Label)
 
 local player = Players.LocalPlayer
 local pg = player:WaitForChild("PlayerGui")
@@ -90,8 +91,9 @@ local function buildNotice(name: string, title: string, body: string): ScreenGui
 	local card = H.rect(stage, "Window", 0, 0, 560, 300, 14, 1)
 	H.ink(card, 4)
 	H.studs(card, Vector2.new(50, 46), 0.8, 12, 1)
-	H.text(stage, "Title", title, 280, 46, 46, 5)
-	H.text(stage, "Body", body, 280, 150, 26, 5)
+	H.text(stage, "Title", title, 280, 44, 42, 5)
+	-- Long messages wrap and shrink inside a fixed safe area instead of stretching past the panel.
+	Label.box(stage, "Body", body, 34, 88, 492, 112, 26, 5, WHITE)
 	local ok = H.button(stage, "Ok", 140, 218, 280, 60, 16, M.COLOR.lime, 5, { action = "close" })
 	H.text(ok, "Label", "ENTENDIDO", 140, 30, 34, ok.ZIndex + 1)
 	M.live(gui, {})
@@ -397,7 +399,6 @@ local function fetchBackpack(): { any }
 end
 
 local InventoryWindow = require(ReplicatedStorage.Ui.InventoryWindow)
-local Label = require(ReplicatedStorage.Ui.Label)
 local RewardsWindow = require(ReplicatedStorage.Ui.RewardsWindow)
 
 -- Inventario: todos los objetos de la mochila por categoría. Oro y gemas no están aquí.
