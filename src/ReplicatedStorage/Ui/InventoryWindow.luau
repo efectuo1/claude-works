@@ -21,7 +21,7 @@ export type Options = {
 	notice: (title: string, body: string) -> (),
 }
 
-local W, HEIGHT = 1000, 660
+local W, HEIGHT = 900, 660
 local WOOD = Color3.fromRGB(150, 90, 50)
 local BLACK = Color3.new(0, 0, 0)
 local WHITE = Color3.new(1, 1, 1)
@@ -128,7 +128,7 @@ function InventoryWindow.build(pg: PlayerGui, options: Options): ScreenGui
 	H.ink(win, 4)
 	H.studs(win, Vector2.new(50, 46), 0.8, 12, 1)
 	H.text(stage, "Title", "INVENTARIO", W / 2, 44, 50, 8)
-	Label.box(stage, "Sub", "Oro y gemas van aparte, arriba a la derecha", 200, 80, 600, 34, 24, 5)
+	Label.box(stage, "Sub", "Oro y gemas van aparte, arriba a la derecha", 160, 80, 580, 34, 22, 5)
 	local close = H.button(stage, "Close", W - 42, -26, 66, 70, 12, M.COLOR.red, 9, { plain = true, action = "close" })
 	H.text(close, "X", "X", 33, 32, 56, 10)
 
@@ -136,23 +136,23 @@ function InventoryWindow.build(pg: PlayerGui, options: Options): ScreenGui
 	local selectedCategory = "pocion"
 	local selectedId: string? = nil
 	local tabs: { [string]: GuiObject } = {}
-	local tabW, tabGap = 180, 10
+	local tabW, tabGap = 164, 8
 	local startX = (W - (#CATEGORIES * tabW + (#CATEGORIES - 1) * tabGap)) / 2
 	for index, category in CATEGORIES do
 		local x = startX + (index - 1) * (tabW + tabGap)
 		local b = H.button(stage, "Tab_" .. category.id, x, 124, tabW, 52, 14, category.pal, 6, { action = "tab", offer = category.id, lip = 5 })
 		tabs[category.id] = b
-		H.text(b, "Label", category.name, tabW / 2, 23, 22, b.ZIndex + 1)
+		H.text(b, "Label", category.name, tabW / 2, 23, 24, b.ZIndex + 1)
 	end
 
 	-- Panel de la cuadrícula (izquierda) y panel de detalle (derecha).
-	local panel = H.rect(stage, "Panel", 30, 196, 620, 440, 18, 2, Color3.fromRGB(40, 20, 70))
+	local panel = H.rect(stage, "Panel", 24, 196, 530, 440, 18, 2, Color3.fromRGB(40, 20, 70))
 	H.ink(panel, 4)
 	local grid = H.new("ScrollingFrame", {
 		Name = "Grid",
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(14, 14),
-		Size = UDim2.fromOffset(592, 412),
+		Size = UDim2.fromOffset(502, 412),
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollBarThickness = 8,
@@ -161,7 +161,7 @@ function InventoryWindow.build(pg: PlayerGui, options: Options): ScreenGui
 	H.new("UIGridLayout", { CellSize = UDim2.fromOffset(140, 150), CellPadding = UDim2.fromOffset(12, 12), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
 	H.new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingTop = UDim.new(0, 6) }, grid)
 
-	local detail = H.rect(stage, "Detalle", 670, 196, 300, 440, 18, 2, Color3.fromRGB(40, 20, 70))
+	local detail = H.rect(stage, "Detalle", 574, 196, 302, 440, 18, 2, Color3.fromRGB(40, 20, 70))
 	H.ink(detail, 4)
 
 	local function itemsOf(category: string): { Item }
@@ -209,10 +209,10 @@ function InventoryWindow.build(pg: PlayerGui, options: Options): ScreenGui
 		H.grad(face, pal[1], pal[2])
 		H.ink(face, if isSelected then 6 else 3, if isSelected then WHITE else BLACK)
 		emblem(face, item.category, 80).Position = UDim2.fromOffset(30, 14)
-		Label.box(face, "Nombre", item.name, 8, 96, 124, 32, 18, 7)
-		H.text(face, "Rareza", RARITY_NAME[item.rarity] or item.rarity, 70, 132, 15, 7, RARITY_COLOR[item.rarity] or WHITE)
+		Label.box(face, "Nombre", item.name, 8, 96, 124, 32, 20, 7)
+		H.text(face, "Rareza", RARITY_NAME[item.rarity] or item.rarity, 70, 132, 18, 7, RARITY_COLOR[item.rarity] or WHITE)
 		local badge = H.rect(face, "Badge", 94, 6, 40, 24, 12, 8, BLACK)
-		H.text(badge, "Cantidad", `x{item.count}`, 20, 12, 16, 9)
+		H.text(badge, "Cantidad", `x{item.count}`, 20, 12, 18, 9)
 		face.MouseButton1Click:Connect(function()
 			select(item.id)
 		end)
@@ -232,14 +232,12 @@ function InventoryWindow.build(pg: PlayerGui, options: Options): ScreenGui
 		for index, item in list do
 			card(item, index)
 		end
+		local oldEmpty = panel:FindFirstChild("Vacio")
+		if oldEmpty then
+			oldEmpty:Destroy()
+		end
 		if #list == 0 then
-			local empty = Label.box(panel, "Vacio", "No tienes objetos de esta categoría todavía", 60, 200, 500, 60, 28, 6)
-			empty.Name = "Vacio"
-		else
-			local old = panel:FindFirstChild("Vacio")
-			if old then
-				old:Destroy()
-			end
+			Label.box(panel, "Vacio", "No tienes objetos de esta categoría todavía", 24, 180, 482, 70, 26, 6)
 		end
 	end
 
@@ -257,25 +255,12 @@ function InventoryWindow.build(pg: PlayerGui, options: Options): ScreenGui
 			return
 		end
 		emblem(detail, item.category, 130).Position = UDim2.fromOffset(85, 30)
-		local nameLabel = H.text(detail, "Nombre", item.name, 150, 200, 28, 6)
-		nameLabel.Name = "Nombre"
-		H.text(detail, "Rareza", RARITY_NAME[item.rarity] or item.rarity, 150, 234, 22, 6, RARITY_COLOR[item.rarity] or WHITE)
-		local desc = H.new("TextLabel", {
-			Name = "Descripcion",
-			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(24, 262),
-			Size = UDim2.fromOffset(252, 90),
-			TextWrapped = true,
-			TextScaled = false,
-			TextSize = 20,
-			TextColor3 = WHITE,
-			Text = item.desc or "",
-			ZIndex = 6,
-		}, detail)
-		H.new("UIStroke", { Thickness = 3, Color = BLACK }, desc)
-		H.text(detail, "Cantidad", `Tienes: {item.count}`, 150, 366, 22, 6)
+		Label.box(detail, "Nombre", item.name, 16, 174, 270, 44, 26, 6, WHITE)
+		H.text(detail, "Rareza", RARITY_NAME[item.rarity] or item.rarity, 150, 234, 20, 6, RARITY_COLOR[item.rarity] or WHITE)
+		Label.box(detail, "Descripcion", item.desc or "", 20, 262, 262, 90, 18, 6, WHITE, Enum.TextXAlignment.Left)
+		H.text(detail, "Cantidad", `Tienes: {item.count}`, 150, 366, 20, 6)
 		local use = H.button(detail, "Usar", 40, 384, 220, 46, 14, pal, 6, { action = "use", offer = item.id, lip = 4 })
-		H.text(use, "Label", if selectedCategory == "pocion" then "USAR" else "SIN USO TODAVÍA", 110, 23, 22, use.ZIndex + 1)
+		H.text(use, "Label", if selectedCategory == "pocion" then "USAR" else "SIN USO TODAVÍA", 110, 23, 20, use.ZIndex + 1)
 	end
 
 	M.live(gui, {
