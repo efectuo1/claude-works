@@ -7,8 +7,8 @@ fecha: 2026-11-29
 
 ## Cambios realizados
 - AJUSTES ya no es un aviso: tiene controles para reducir animaciones y activar/desactivar desenfoque durante la sesión.
-- El kit respeta `GuiService.ReducedMotionEnabled`, elimina los rebotes y giros decorativos cuando se activa el movimiento reducido y cierra las ventanas sin tween.
-- Si el movimiento reducido se activa durante una pulsación, el botón vuelve a escala normal.
+- El kit respeta `GuiService.ReducedMotionEnabled`, elimina los rebotes y giros decorativos cuando se activa el movimiento reducido y cierra las ventanas sin tween.\n- El mismo ajuste también cubre barras de progreso, actualizaciones de misiones, selección de objetos, scroll de pestañas y efectos hover de tarjetas.
+- Si el movimiento reducido se activa durante una pulsación, el botón vuelve a escala normal.\n- El HUD aplica el mismo modo a la animación de la poción activa, avisos de monedas/gemas y barra de XP; los avisos permanecen estáticos y desaparecen tras el tiempo de lectura.
 - `M.live` vuelve a vincular el escalado al cambiar la cámara activa y no accede a `CurrentCamera.ViewportSize` cuando la cámara todavía es `nil`.
 - El cuerpo de los avisos se muestra en `Label.box`, con ajuste de línea y límite de tamaño, en vez de texto automático de ancho ilimitado.
 - Las cinco pestañas de la tienda se reducen y centran dentro de los 640 px de su ventana.
