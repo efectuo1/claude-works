@@ -9182,6 +9182,7 @@ def v45_alabasta_island(seed):
 
 def v45_sky_bell_tower(root, x, y):
     """Campanario de Shandora: torre hueca escalonada y campana dorada suspendida."""
+    root = sgroup(root, "V45_Skypiea_CampanarioElevado", (0, 0, 31.0))
     cyl("V45_Skypiea_CampanarioBase", 30, 7, (x,y,3.5), V45_CLOUD_SHADE, root, verts=32)
     for level,(radius,z,height) in enumerate(((23,7,30),(19,37,29),(15,66,34),(11,100,28))):
         cyl(f"V45_Skypiea_Cuerpo{level}", radius, height, (x,y,z+height*0.5),
@@ -9209,6 +9210,7 @@ def v45_sky_bell_tower(root, x, y):
 
 def v45_sky_temple(root, x, y):
     """Santuario del Upper Yard: patio abierto, columnata doble, alas y cúpula."""
+    root = sgroup(root, "V45_Skypiea_SantuarioElevado", (0, 0, 31.0))
     box("V45_Skypiea_TemploPlinto", (142,112,8),(x,y,4),V45_CLOUD_SHADE,root,bevel=0.0)
     box("V45_Skypiea_TemploPiso", (130,100,2),(x,y,9),V45_CLOUD,root,bevel=0.0)
     box("V45_Skypiea_TemploNave", (74,64,35),(x,y+8,27),V45_CLOUD,root,bevel=0.0)
@@ -9289,6 +9291,9 @@ def v45_skypiea_island(seed):
     torus("V45_Skypiea_RosaVientos",23,1.3,(65,72,2.0),V45_SKY_BLUE,root,ns=56,nm=7)
     star("V45_Skypiea_RosaSello",15,1.0,(65,72,2.8),V45_SKY_GOLD,root)
     v45_sky_temple(root,145,116)
+    v13_stair_segment(root,"V45_Skypiea_EscalinataUpperYard",145,27,0,math.pi/2,
+                      steps=12,run=5.0,rise=2.5,width=30,
+                      stone=V45_CLOUD,rail=V45_SKY_GOLD)
     v45_sky_bell_tower(root,278,145)
     v15_route(root,"V45_Skypiea_PaseoSuperior",
               [(82,116),(122,116),(174,120),(218,130),(253,142)],14,
@@ -9495,6 +9500,8 @@ def v45_sabaody_island(seed):
 
 def v45_marine_hq(root, x, y):
     """Cuartel general en cinco terrazas, con murallas, bastiones y emblema de justicia."""
+    # El conjunto arranca sobre la coronacion de la meseta V45.
+    root = sgroup(root, "V45_MarineHQ_Elevado", (0, 0, 56.0))
     # Escalon de base, plaza elevada y edificio principal.
     for level,(w,d,z,h,col) in enumerate(((186,166,4,7,V45_MARINE_DARK),
                                            (168,148,11,7,V45_MARINE),
@@ -9528,13 +9535,7 @@ def v45_marine_hq(root, x, y):
         cyl("V45_MarineHQ_Bastion",10,35,(bx,by,48),V45_MARINE_LIGHT,root,verts=20)
         torus("V45_MarineHQ_BastionAro",11,1.2,(bx,by,65),V45_GOLD,root,ns=24,nm=6)
         cone("V45_MarineHQ_BastionTecho",14,0,17,(bx,by,74),V45_MARINE,root,verts=8)
-    # Escalera monumental de tres tramos.
-    v13_stair_segment(root,"V45_MarineHQ_EscaleraA",x-145,y-38,0,0,steps=15,run=5.2,rise=2.0,
-                      width=26,stone=V45_MARINE_LIGHT,rail=V45_GOLD)
-    v13_stair_segment(root,"V45_MarineHQ_EscaleraB",x-67,y-38,30,math.pi/2,steps=12,run=4.2,rise=2.0,
-                      width=25,stone=V45_MARINE_LIGHT,rail=V45_GOLD)
-    v13_stair_segment(root,"V45_MarineHQ_EscaleraC",x-67,y+12,54,0,steps=12,run=4.2,rise=2.0,
-                      width=25,stone=V45_MARINE_LIGHT,rail=V45_GOLD)
+    # La escalera de acceso se coloca desde el terreno exterior, en el builder principal.
 
 
 def v45_marineford_island(seed):
@@ -9638,13 +9639,21 @@ def v45_marineford_island(seed):
     # El cuartel general ocupa una meseta posterior, elevada y fortificada.
     v11_raised_platform(root,"V45_Marineford_MesetaHQ",287,15,115,53,V45_MARINE_DARK,V45_MARINE_LIGHT)
     v45_marine_hq(root,287,15)
-    v9_wall_path(root,"V45_Marineford_HQMuralla",
+    hq_top=sgroup(root,"V45_Marineford_HQMurallaElevada",(0,0,56.0))
+    v9_wall_path(hq_top,"V45_Marineford_HQMuralla",
                  [(200,-82),(374,-82),(388,-68),(388,96),(374,112),(200,112),(188,96),(188,-68),(200,-82)],
                  height=31,thickness=10,rgb=V45_MARINE_DARK,trim=V45_GOLD,crenels=True,crenel_step=9)
-    v45_buttress_gate(root,"V45_Marineford_HQGate",194,15,math.pi/2,74,43,
+    v45_buttress_gate(hq_top,"V45_Marineford_HQGate",194,15,math.pi/2,74,43,
                       V45_MARINE_LIGHT,V45_GOLD,V45_MARINE)
-    v15_route(root,"V45_Marineford_AscensoHQ",
-              [(160,0),(180,0),(194,12),(212,15),(235,15)],16,
+    # Tres tramos enlazados suben desde Oris hasta el umbral del cuartel.
+    v13_stair_segment(root,"V45_Marineford_HQEscaleraA",151,-42,0,0,steps=10,run=5.0,rise=2.6,
+                      width=29,stone=V45_MARINE_LIGHT,rail=V45_GOLD)
+    v13_stair_segment(root,"V45_Marineford_HQEscaleraB",201,-42,26,math.pi/2,steps=10,run=5.0,rise=2.9,
+                      width=28,stone=V45_MARINE_LIGHT,rail=V45_GOLD)
+    v13_stair_segment(root,"V45_Marineford_HQEscaleraC",201,8,55,0,steps=5,run=3.0,rise=0.3,
+                      width=27,stone=V45_MARINE_LIGHT,rail=V45_GOLD)
+    v15_route(hq_top,"V45_Marineford_AscensoHQ",
+              [(194,15),(222,15),(247,15),(278,15)],13,
               V45_MARINE_DARK,V45_MARINE_LIGHT,markers=V45_GOLD)
 
     # Torres de costa y baterias distribuidas en el arco defensivo.
