@@ -8,6 +8,7 @@
 
 	Art values are an image id string, or { id = "rbxassetid://...", rot = 40, scale = 1.2 } for art that needs turning, such as long swords. ]]
 local M = {}
+M.PREFERENCES = { reducedMotion = false, blurEnabled = true }
 local TS = game:GetService("TweenService")
 local Lighting = game:GetService("Lighting")
 local RunService, GuiService = game:GetService("RunService"), game:GetService("GuiService")
@@ -826,6 +827,10 @@ local BACK = TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 local QUICK = TweenInfo.new(0.07, Enum.EasingStyle.Quad)
 function M.pop(gui)
 	local p = gui.Root.Stage.Pop
+	if M.PREFERENCES.reducedMotion or GuiService.ReducedMotionEnabled then
+		p.Scale = 1
+		return
+	end
 	p.Scale = 0.8
 	TS:Create(p, TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 	-- the cards then pop in one after another
@@ -846,7 +851,13 @@ end
 function M.show(gui, on)
 	local turn = (gui:GetAttribute("ShowTurn") or 0) + 1
 	gui:SetAttribute("ShowTurn", turn)
-	TS:Create(blurEffect(), TweenInfo.new(0.25), { Size = on and 18 or 0 }):Play()
+	local blur = blurEffect()
+	local blurTarget = if on and M.PREFERENCES.blurEnabled and not M.PREFERENCES.reducedMotion and not GuiService.ReducedMotionEnabled then 18 else 0
+	if M.PREFERENCES.reducedMotion or GuiService.ReducedMotionEnabled then
+		blur.Size = blurTarget
+	else
+		TS:Create(blur, TweenInfo.new(0.25), { Size = blurTarget }):Play()
+	end
 	if on then
 		gui.Enabled = true
 		M.pop(gui)
@@ -855,6 +866,22 @@ function M.show(gui, on)
 		-- reopening during the close wins
 		tw.Completed:Once(function() if gui:GetAttribute("ShowTurn") == turn then gui.Enabled = false end end)
 		tw:Play()
+	end
+end
+function M.setReducedMotion(enabled)
+	M.PREFERENCES.reducedMotion = enabled == true
+end
+function M.setBlurEnabled(enabled)
+	M.PREFERENCES.blurEnabled = enabled == true
+	if not M.PREFERENCES.blurEnabled then
+		local blur = Lighting:FindFirstChild("FolkStudBlur")
+		if blur and blur:IsA("BlurEffect") then
+			if M.PREFERENCES.reducedMotion or GuiService.ReducedMotionEnabled then
+				blur.Size = 0
+			else
+				TS:Create(blur, TweenInfo.new(0.2), { Size = 0 }):Play()
+			end
+		end
 	end
 end
 function M.hudLive(hud, screens)
@@ -883,10 +910,17 @@ function M.live(gui, on)
 			local icon = b:FindFirstChild("Icon")
 			local base = icon and icon.Rotation or 0
 			local function tilt(v) if icon then TS:Create(icon, BACK, { Rotation = base + v }):Play() end end
-			b.MouseEnter:Connect(function() to(1.06); tilt(8) end)
+			b.MouseEnter:Connect(function()
+				if M.PREFERENCES.reducedMotion or GuiService.ReducedMotionEnabled then return end
+				to(1.06); tilt(8)
+			end)
 			b.MouseLeave:Connect(function() to(1); tilt(0) end)
-			b.MouseButton1Down:Connect(function() to(0.94, QUICK) end)
-			b.MouseButton1Up:Connect(function() to(1.06) end)
+			b.MouseButton1Down:Connect(function()
+				if not M.PREFERENCES.reducedMotion and not GuiService.ReducedMotionEnabled then to(0.94, QUICK) end
+			end)
+			b.MouseButton1Up:Connect(function()
+				if not M.PREFERENCES.reducedMotion and not GuiService.ReducedMotionEnabled then to(1.06) end
+			end)
 			local action, sec = b:GetAttribute("Action"), b:GetAttribute("Jump")
 			if action then
 				b.Activated:Connect(function()
@@ -952,7 +986,7 @@ function M.live(gui, on)
 	if not GuiService.ReducedMotionEnabled then
 		local GOLD = hex("FFE600")
 		RunService.RenderStepped:Connect(function()
-			if not gui.Enabled then return end
+			if not gui.Enabled or M.PREFERENCES.reducedMotion or GuiService.ReducedMotionEnabled then return end
 			local t = os.clock()
 			for _, o in ipairs(spin) do o.Rotation = (t * 22) % 360 end
 			for i, o in ipairs(float) do o.Position = UDim2.fromOffset(o.Position.X.Offset, o:GetAttribute("Float") + math.sin(t * 2 + i) * 4) end
