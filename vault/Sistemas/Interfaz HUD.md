@@ -20,7 +20,7 @@ Usa el kit Folk Stud UI. Archivos principales: `ReplicatedStorage/FolkStudUI.lua
 ## Distribución adaptable
 La capa de estadísticas usa una altura lógica de 1080 unidades y adapta su anchura al viewport. En escritorio, las tarjetas se colocan hacia el interior para no cubrir los botones laterales. En pantallas estrechas, progreso y monedas se apilan en el corredor central superior; estadísticas y poción activa se apilan abajo. La distribución se recalcula al cambiar cámara, orientación o tamaño de pantalla.
 
-## Iconos
+## Ajustes y lectura\nAJUSTES dispone de dos controles funcionales durante la sesión: reducir animaciones de interfaz y activar/desactivar desenfoque. No se muestran controles de sonido o calidad gráfica ficticios. Los avisos y descripciones de inventario se ajustan a cajas con texto envuelto. Las cinco pestañas de tienda caben dentro de su ventana.\n\n## Iconos
 Se usan iconos vectoriales nativos del kit cuando falta un ID de imagen. Los IDs configurados en `Shared/Definitions/UiAssets.luau` tienen prioridad. El pack FOLK externo no está presente en el repositorio.
 
 ## Estado de verificación
