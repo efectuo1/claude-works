@@ -1,8 +1,8 @@
 --!strict
 --[[
-	HUD con el kit Folk Stud UI. Izquierda: TIENDA, RANGO, MEJORAS e ÍNDICE. Derecha: FRUTAS,
-	MODOS, INICIO y AJUSTES. RANGO usa la ventana de rebirth del kit con datos reales.
-	Las secciones sin sistema muestran un aviso "Próximamente". La lógica la decide el servidor.
+	HUD con el kit Folk Stud UI. Los raíles laterales abren la tienda, rangos, mejoras,
+	índice, mochila, habilidades, modos, premios, inicio y ajustes.
+	Los paneles nuevos leen definiciones compartidas; el cliente solo presenta los datos.
 ]]
 
 print("[FolkHud] iniciando")
@@ -10,10 +10,13 @@ print("[FolkHud] iniciando")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local GuiService = game:GetService("GuiService")
 local Progression = require(ReplicatedStorage.Shared.Util.Progression)
 local Rewards = require(ReplicatedStorage.Shared.Util.Rewards)
 local Shop = require(ReplicatedStorage.Shared.Definitions.Shop)
 local Potions = require(ReplicatedStorage.Shared.Definitions.Potions)
+local Abilities = require(ReplicatedStorage.Shared.Definitions.Abilities)
+local Types = require(ReplicatedStorage.Shared.Types)
 local MarketplaceService = game:GetService("MarketplaceService")
 -- Si el módulo de imágenes no está, el HUD sigue funcionando con sus iconos de respaldo.
 local okAssets, UiAssets = pcall(function()
@@ -25,6 +28,15 @@ if not okAssets then
 end
 local M = require(ReplicatedStorage:WaitForChild("FolkStudUI"))
 local H = M.helpers
+local Label = require(ReplicatedStorage.Ui.Label)
+
+type IndexEntry = {
+	label: string,
+	target: string,
+	glyph: string?,
+	icon: string?,
+	color: { Color3 },
+}
 
 local player = Players.LocalPlayer
 local pg = player:WaitForChild("PlayerGui")
@@ -90,8 +102,9 @@ local function buildNotice(name: string, title: string, body: string): ScreenGui
 	local card = H.rect(stage, "Window", 0, 0, 560, 300, 14, 1)
 	H.ink(card, 4)
 	H.studs(card, Vector2.new(50, 46), 0.8, 12, 1)
-	H.text(stage, "Title", title, 280, 46, 46, 5)
-	H.text(stage, "Body", body, 280, 150, 26, 5)
+	H.text(stage, "Title", title, 280, 44, 42, 5)
+	-- Long messages wrap and shrink inside a fixed safe area instead of stretching past the panel.
+	Label.box(stage, "Body", body, 34, 88, 492, 112, 26, 5, WHITE)
 	local ok = H.button(stage, "Ok", 140, 218, 280, 60, 16, M.COLOR.lime, 5, { action = "close" })
 	H.text(ok, "Label", "ENTENDIDO", 140, 30, 34, ok.ZIndex + 1)
 	M.live(gui, {})
@@ -229,12 +242,13 @@ local function buildShopWindow(): ScreenGui
 
 	-- Pestañas de sección: TODO, CAMBIO, PASES, FRUTAS
 	local tabBtn: { [string]: any } = {}
-	local tabW, tabGap = 156, 8
+	-- Five tabs must fit the 640-unit window; the previous 156px tabs overflowed it.
+	local tabW, tabGap = 106, 7
 	for i, name in { "todo", "cambio", "pases", "frutas", "pociones" } do
 		local x = (W - (5 * tabW + 4 * tabGap)) / 2 + (i - 1) * (tabW + tabGap)
 		local b = H.button(stage, "Tab_" .. name, x, 130, tabW, 46, 12, M.COLOR.purple, 6, { action = "tab", offer = name, lip = 5 })
 		tabBtn[name] = b
-		H.text(b, "Label", string.upper(name), tabW / 2, 23, 22, b.ZIndex + 1)
+		H.text(b, "Label", string.upper(name), tabW / 2, 23, 17, b.ZIndex + 1)
 	end
 
 	local function exchangeCard(y: number, name: string, title: string, rate: string, pal: { Color3 }, direction: string)
@@ -397,7 +411,6 @@ local function fetchBackpack(): { any }
 end
 
 local InventoryWindow = require(ReplicatedStorage.Ui.InventoryWindow)
-local Label = require(ReplicatedStorage.Ui.Label)
 local RewardsWindow = require(ReplicatedStorage.Ui.RewardsWindow)
 
 -- Inventario: todos los objetos de la mochila por categoría. Oro y gemas no están aquí.
@@ -454,11 +467,293 @@ if remotes ~= nil then
 	screens.FolkPremios = RewardsWindow.build(pg, { remotes = remotes :: Folder, notice = showNotice })
 end
 screens.FolkMochila.Enabled = false
-addSection("FolkMejoras", "Mejoras", "Las mejoras de frutas y jutsus llegarán en una próxima parte.\nMientras tanto, sube de rango para desbloquear más ganancias.")
-addSection("FolkIndice", "Índice", "Tienda: cambia oro y gemas, y mira los pases.\nRango: sube de nivel para multiplicar tus ganancias.\nModos: oleadas en la arena.\nAjustes y frutas: pronto.")
-addSection("FolkFrutas", "Frutas y jutsus", "Por ahora combates con las habilidades 1 a 4, o con los botones de abajo.\nLas frutas se añadirán más adelante.")
+
+-- Panel de mejoras: solo muestra datos reales del sistema de rangos y pociones ya existente.
+local function buildImprovementsWindow(): ScreenGui
+	local W, HEIGHT = 820, 600
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "FolkMejoras"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 40
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.Enabled = false
+	gui:SetAttribute("FolkStud", "upgrades")
+	gui:SetAttribute("NeedW", W + 64)
+	gui:SetAttribute("NeedH", HEIGHT + 90)
+	gui.Parent = pg
+
+	local root = H.new("Frame", { Name = "Root", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, HEIGHT) }, gui)
+	H.new("UIScale", { Name = "Fit" }, root)
+	local stage = H.new("Frame", { Name = "Stage", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, root)
+	H.new("UIScale", { Name = "Pop" }, stage)
+
+	H.shadow(stage, "Sombra", 0, 6, W, HEIGHT, 16, 1)
+	local window = H.rect(stage, "Window", 0, 0, W, HEIGHT, 16, 2)
+	H.grad(window, M.COLOR.lime[1], M.COLOR.green[3])
+	H.ink(window, 4)
+	H.studs(window, Vector2.new(50, 46), 0.82, 14, 2)
+	H.text(stage, "Title", "MEJORAS", W / 2, 42, 48, 7)
+	local close = H.button(stage, "Close", W - 42, -24, 66, 70, 12, M.COLOR.red, 9, { plain = true, action = "close" })
+	H.text(close, "X", "X", 33, 32, 56, 10)
+	Label.box(stage, "Sub", "Consulta tus bonificaciones y el potenciador de experiencia activo.", 44, 80, W - 88, 42, 20, 6, WHITE)
+
+	local currentCard = H.rect(stage, "CurrentRank", 28, 140, 360, 190, 14, 3, Color3.fromRGB(28, 12, 58))
+	H.ink(currentCard, 3)
+	H.text(currentCard, "Heading", "RANGO ACTUAL", 180, 28, 23, 6, M.COLOR.amber[1])
+	local currentRankLabel = H.text(currentCard, "Rank", "", 180, 76, 36, 6, WHITE)
+	local currentStatsLabel = Label.box(currentCard, "Stats", "", 18, 116, 324, 58, 18, 6, WHITE)
+
+	local nextCard = H.rect(stage, "NextRank", 432, 140, 360, 190, 14, 3, Color3.fromRGB(28, 12, 58))
+	H.ink(nextCard, 3)
+	H.text(nextCard, "Heading", "SIGUIENTE RANGO", 180, 28, 23, 6, M.COLOR.lime[1])
+	local nextRankLabel = H.text(nextCard, "Rank", "", 180, 76, 34, 6, WHITE)
+	local nextCostLabel = Label.box(nextCard, "Cost", "", 18, 116, 324, 58, 18, 6, WHITE)
+
+	local boostCard = H.rect(stage, "Boost", 28, 350, 764, 104, 14, 3, Color3.fromRGB(28, 12, 58))
+	H.ink(boostCard, 3)
+	H.text(boostCard, "Heading", "POTENCIADOR DE XP", 382, 24, 22, 6, M.COLOR.gold[1])
+	local boostValue = H.text(boostCard, "Value", "SIN POTENCIADOR ACTIVO", 382, 58, 28, 6, WHITE)
+	local boostDetails = Label.box(boostCard, "Details", "Puedes conseguir pociones de experiencia en la tienda.", 16, 76, 732, 24, 15, 6, WHITE)
+
+	local ranksButton = H.button(stage, "ViewRanks", 100, 486, 270, 62, 15, M.COLOR.purple, 6, { action = "openRanks", lip = 5 })
+	H.text(ranksButton, "Label", "VER RANGOS", 135, 31, 26, 8)
+	local shopButton = H.button(stage, "OpenShop", 450, 486, 270, 62, 15, M.COLOR.lime, 6, { action = "openShop", lip = 5 })
+	H.text(shopButton, "Label", "ABRIR TIENDA", 135, 31, 26, 8)
+
+	local function refreshRankCards()
+		local rank = currentRank()
+		local next = Rewards.nextRank(rank.id)
+		currentRankLabel.Text = string.upper(rank.name)
+		currentStatsLabel.Text = string.format("SUERTE +%d%%  ·  ORO x%s  ·  GEMAS x%s", math.floor(rank.luck * 100), tostring(rank.goldMult), tostring(rank.gemMult))
+		if next ~= nil then
+			nextRankLabel.Text = string.upper(next.name)
+			nextCostLabel.Text = string.format("REQUISITOS\nNivel %d  ·  %s oro  ·  %s gemas", next.minLevel, compact(next.cost.gold), compact(next.cost.gems))
+		else
+			nextRankLabel.Text = "RANGO MÁXIMO"
+			nextCostLabel.Text = "Ya has desbloqueado todos los rangos disponibles."
+		end
+	end
+
+	local function refreshBoost()
+		local mult = attributeNumber("XpBoostMult")
+		local left = attributeNumber("XpBoostEnd") - workspace:GetServerTimeNow()
+		local queued = attributeNumber("XpBoostQueue")
+		if mult > 1 and left > 0 then
+			boostValue.Text = string.format("XP x%s  ·  %d:%02d", tostring(mult), math.floor(left / 60), math.floor(left % 60))
+			boostDetails.Text = if queued > 0 then string.format("%d poción(es) más en cola.", queued) else "El potenciador está activo."
+		else
+			boostValue.Text = "SIN POTENCIADOR ACTIVO"
+			boostDetails.Text = "Puedes conseguir pociones de experiencia en la tienda."
+		end
+	end
+
+	M.live(gui, {
+		openRanks = function()
+			M.show(gui, false)
+			M.show(rankGui, true)
+		end,
+		openShop = function()
+			M.show(gui, false)
+			M.show(shopGui, true)
+		end,
+	})
+	refreshRankCards()
+	refreshBoost()
+	player:GetAttributeChangedSignal("Level"):Connect(refreshRankCards)
+	player:GetAttributeChangedSignal("Rank"):Connect(refreshRankCards)
+	player:GetAttributeChangedSignal("XpBoostMult"):Connect(refreshBoost)
+	player:GetAttributeChangedSignal("XpBoostEnd"):Connect(refreshBoost)
+	player:GetAttributeChangedSignal("XpBoostQueue"):Connect(refreshBoost)
+	task.spawn(function()
+		while gui.Parent ~= nil do
+			if gui.Enabled then refreshBoost() end
+			task.wait(1)
+		end
+	end)
+	return gui
+end
+
+screens.FolkMejoras = buildImprovementsWindow()
+-- La pantalla ÍNDICE se construye al final, cuando todos los destinos del HUD existen.
+
+-- Catálogo real de habilidades: consume las mismas definiciones y el mismo orden que CombatClient.
+local function buildAbilitiesWindow(): ScreenGui
+	local W, HEIGHT = 760, 600
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "FolkFrutas"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 40
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.Enabled = false
+	gui:SetAttribute("FolkStud", "abilities")
+	gui:SetAttribute("NeedW", W + 64)
+	gui:SetAttribute("NeedH", HEIGHT + 90)
+	gui.Parent = pg
+
+	local root = H.new("Frame", { Name = "Root", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, HEIGHT) }, gui)
+	H.new("UIScale", { Name = "Fit" }, root)
+	local stage = H.new("Frame", { Name = "Stage", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, root)
+	H.new("UIScale", { Name = "Pop" }, stage)
+
+	H.shadow(stage, "Sombra", 0, 6, W, HEIGHT, 16, 1)
+	local window = H.rect(stage, "Window", 0, 0, W, HEIGHT, 16, 2)
+	H.grad(window, M.COLOR.orange[1], M.COLOR.orange[3])
+	H.ink(window, 4)
+	H.studs(window, Vector2.new(50, 46), 0.82, 14, 2)
+	H.text(stage, "Title", "FRUTAS Y HABILIDADES", W / 2, 42, 42, 7)
+	local close = H.button(stage, "Close", W - 42, -24, 66, 70, 12, M.COLOR.red, 9, { plain = true, action = "close" })
+	H.text(close, "X", "X", 33, 32, 56, 10)
+	local levelLine = H.text(stage, "LevelLine", "", W / 2, 91, 22, 6, WHITE)
+	Label.box(stage, "Controls", "Usa las teclas 1–4 o despliega HABILIDADES en la pantalla para usar los botones táctiles.", 44, 108, W - 88, 42, 18, 6, WHITE)
+
+	local ordered: { Types.AbilityDef } = {}
+	for _, ability in Abilities do
+		table.insert(ordered, ability)
+	end
+	table.sort(ordered, function(a, b)
+		if a.requiredLevel ~= b.requiredLevel then
+			return a.requiredLevel < b.requiredLevel
+		end
+		return a.id < b.id
+	end)
+
+	local stateLabels: { TextLabel } = {}
+	for index, ability in ordered do
+		local col = (index - 1) % 2
+		local row = math.floor((index - 1) / 2)
+		local x = 28 + col * 360
+		local y = 164 + row * 184
+		local palette = if ability.rarity == "Epic" then M.COLOR.pink elseif ability.rarity == "Rare" then M.COLOR.blue else M.COLOR.lime
+		local card = H.rect(stage, "Ability_" .. ability.id, x, y, 344, 168, 14, 3, Color3.fromRGB(28, 12, 58))
+		H.ink(card, 3)
+		local key = H.rect(card, "Key", 14, 14, 48, 48, 24, 5, palette[1])
+		H.grad(key, palette[1], palette[2])
+		H.ink(key, 3)
+		H.text(key, "Number", tostring(index), 24, 24, 28, 7)
+		Label.box(card, "Name", ability.displayName, 72, 12, 254, 38, 24, 6, WHITE, Enum.TextXAlignment.Left)
+		local status = Label.box(card, "State", "", 72, 54, 254, 24, 18, 6, WHITE, Enum.TextXAlignment.Left)
+		table.insert(stateLabels, status)
+
+		local typeLine = if ability.kind == "area"
+			then "ÁREA · RADIO " .. tostring(ability.radius)
+			elseif ability.kind == "multi"
+			then "COMBO · " .. tostring(ability.hits) .. " GOLPES · ALCANCE " .. tostring(ability.range)
+			else "OBJETIVO · ALCANCE " .. tostring(ability.range)
+		local rarityLabel = if ability.rarity == "Common" then "COMÚN" elseif ability.rarity == "Rare" then "RARO" elseif ability.rarity == "Epic" then "ÉPICO" else string.upper(ability.rarity)
+		local stats = "DAÑO " .. tostring(ability.damage) .. " · " .. typeLine
+			.. "\nRECARGA " .. tostring(ability.cooldown) .. "s · " .. rarityLabel
+		Label.box(card, "Stats", stats, 14, 92, 316, 62, 17, 6, WHITE, Enum.TextXAlignment.Left)
+	end
+
+	Label.box(stage, "FruitNotice", "El equipamiento y las habilidades propias de cada fruta aún no están activos. Este catálogo muestra las cuatro habilidades que ya funcionan.", 38, 542, W - 76, 42, 16, 5, WHITE)
+
+	local function refreshAbilities()
+		local level = math.max(1, math.floor(attributeNumber("Level")))
+		local unlockedCount = 0
+		for index, ability in ordered do
+			local unlocked = level >= ability.requiredLevel
+			if unlocked then unlockedCount += 1 end
+			stateLabels[index].Text = if unlocked then "DESBLOQUEADA" else "BLOQUEADA · NIVEL " .. tostring(ability.requiredLevel)
+			stateLabels[index].TextColor3 = if unlocked then M.COLOR.lime[1] else M.COLOR.red[1]
+		end
+		levelLine.Text = string.format("TU NIVEL: %d  ·  HABILIDADES DESBLOQUEADAS: %d/%d", level, unlockedCount, #ordered)
+	end
+
+	M.live(gui, {})
+	refreshAbilities()
+	player:GetAttributeChangedSignal("Level"):Connect(refreshAbilities)
+	return gui
+end
+
+screens.FolkFrutas = buildAbilitiesWindow()
 addSection("FolkInicio", "Inicio", "Bienvenido. Mata zombis para ganar oro y gemas.\nEntra al portal de oleadas cuando quieras un reto.\nAbre la tienda para cambiar oro por gemas.")
-addSection("FolkAjustes", "Ajustes", "Los ajustes de sonido y gráficos llegarán en una próxima parte.")
+
+-- Ajustes funcionales de accesibilidad local: no simulan opciones de audio que aún no existen.
+local function buildSettingsWindow(): ScreenGui
+	local W, HEIGHT = 620, 460
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "FolkAjustes"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 40
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.Enabled = false
+	gui:SetAttribute("FolkStud", "settings")
+	gui:SetAttribute("NeedW", W + 64)
+	gui:SetAttribute("NeedH", HEIGHT + 90)
+	gui.Parent = pg
+
+	local root = H.new("Frame", { Name = "Root", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, HEIGHT) }, gui)
+	H.new("UIScale", { Name = "Fit" }, root)
+	local stage = H.new("Frame", { Name = "Stage", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, root)
+	H.new("UIScale", { Name = "Pop" }, stage)
+
+	H.shadow(stage, "Sombra", 0, 6, W, HEIGHT, 16, 1)
+	local card = H.rect(stage, "Window", 0, 0, W, HEIGHT, 16, 2)
+	H.grad(card, M.COLOR.hudPurple[1], M.COLOR.hudPurple[3])
+	H.ink(card, 4)
+	H.studs(card, Vector2.new(50, 46), 0.82, 14, 2)
+	H.text(stage, "Title", "AJUSTES", W / 2, 42, 48, 7)
+	local close = H.button(stage, "Close", W - 42, -24, 66, 70, 12, M.COLOR.red, 9, { plain = true, action = "close" })
+	H.text(close, "X", "X", 33, 32, 56, 10)
+	Label.box(stage, "Sub", "Personaliza los efectos visuales de la interfaz.", 40, 76, W - 80, 42, 21, 6, WHITE)
+
+	local function optionRow(name: string, y: number, title: string, description: string, action: string, enabled: boolean)
+		local row = H.rect(stage, name, 34, y, W - 68, 104, 14, 3, Color3.fromRGB(28, 12, 58))
+		H.ink(row, 3)
+		Label.box(row, "Title", title, 18, 12, 340, 32, 22, 5, WHITE, Enum.TextXAlignment.Left)
+		Label.box(row, "Description", description, 18, 47, 340, 46, 16, 5, WHITE, Enum.TextXAlignment.Left)
+		local button = H.button(row, "Toggle", 378, 20, 118, 64, 13, if enabled then M.COLOR.lime else M.COLOR.red, 6, { action = action, lip = 5 })
+		local value = H.text(button, "Value", if enabled then "SÍ" else "NO", 59, 31, 26, 8)
+		return button, value
+	end
+
+	local motionButton, motionValue = optionRow(
+		"ReducedMotion",
+		132,
+		"REDUCIR ANIMACIONES",
+		"Desactiva rebotes, giros y movimientos decorativos.",
+		"toggleMotion",
+		M.PREFERENCES.reducedMotion
+	)
+	local blurButton, blurValue = optionRow(
+		"Blur",
+		252,
+		"DESENFOQUE DE FONDO",
+		"Suaviza el fondo al abrir ventanas. Puedes desactivarlo.",
+		"toggleBlur",
+		M.PREFERENCES.blurEnabled
+	)
+	Label.box(stage, "SessionOnly", "Estos ajustes se aplican a esta sesión de juego.", 40, 386, W - 80, 36, 16, 5, WHITE)
+
+	local function paintToggle(button: TextButton, value: TextLabel, enabled: boolean)
+		value.Text = if enabled then "SÍ" else "NO"
+		button.BackgroundColor3 = if enabled then M.COLOR.lime[3] else M.COLOR.red[3]
+		local face = button:FindFirstChild("Face")
+		local gradient = if face then face:FindFirstChildOfClass("UIGradient") else nil
+		if gradient then
+			gradient.Color = ColorSequence.new(if enabled then M.COLOR.lime[1] else M.COLOR.red[1], if enabled then M.COLOR.lime[2] else M.COLOR.red[2])
+		end
+	end
+
+	M.live(gui, {
+		toggleMotion = function()
+			M.setReducedMotion(not M.PREFERENCES.reducedMotion)
+			paintToggle(motionButton, motionValue, M.PREFERENCES.reducedMotion)
+			paintToggle(blurButton, blurValue, M.PREFERENCES.blurEnabled)
+		end,
+		toggleBlur = function()
+			M.setBlurEnabled(not M.PREFERENCES.blurEnabled)
+			paintToggle(blurButton, blurValue, M.PREFERENCES.blurEnabled)
+		end,
+	})
+	return gui
+end
+
+local settingsGui = buildSettingsWindow()
+screens.FolkAjustes = settingsGui
 
 local left = M.hud(pg, {
 	name = "FolkHudLeft",
@@ -496,20 +791,28 @@ statsGui.Parent = pg
 
 local design = H.new("Frame", { Name = "Diseno", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(1920, 1080) }, statsGui)
 local fit = H.new("UIScale", { Name = "Fit" }, design)
+local designWidth = 1920
+local compactHud = false
+local hudCardScale = 1
+
+-- The design keeps a 1080-unit height but adapts its logical width to the actual viewport.
+-- This lets the same cards reflow between desktop corners and a central mobile column.
 local function refit()
 	local camera = workspace.CurrentCamera
 	if camera ~= nil then
 		local vp = camera.ViewportSize
-		fit.Scale = math.min(vp.X / 1920, vp.Y / 1080)
+		-- Fit even short landscape screens; a 0.5 floor made the 1080-unit layer taller than a 390px viewport.
+		local scale = math.clamp(vp.Y / 1080, 0.3, 1)
+		fit.Scale = scale
+		designWidth = vp.X / scale
+		design.Size = UDim2.fromOffset(designWidth, 1080)
 	end
 end
 refit()
-if workspace.CurrentCamera ~= nil then
-	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(refit)
-end
 
 -- Progreso: arriba a la izquierda, morado con borde negro, como las tarjetas del kit.
-local xpCard = H.rect(design, "Progreso", 22, 136, 330, 110, 18, 2) -- y=136: deja libre la barra de Roblox y la franja de estadísticas
+local xpCard = H.rect(design, "Progreso", 22, 136, 330, 110, 18, 2)
+local xpFit = H.new("UIScale", { Name = "ResponsiveScale" }, xpCard) -- y=136: deja libre la barra de Roblox y la franja de estadísticas
 H.grad(xpCard, M.COLOR.hudPurple[1], M.COLOR.hudPurple[3])
 H.ink(xpCard, 4)
 
@@ -527,6 +830,7 @@ H.text(xpCard, "Xp", "0 / 10 XP", 96, 92, 22, 4, nil, "left")
 
 -- Estadísticas del rango, debajo del raíl izquierdo.
 local statsCard = H.rect(design, "Estadisticas", 22, 812, 330, 128, 18, 2)
+local statsFit = H.new("UIScale", { Name = "ResponsiveScale" }, statsCard)
 H.grad(statsCard, M.COLOR.blue[1], M.COLOR.blue[3])
 H.ink(statsCard, 4)
 H.text(statsCard, "Luck", "Suerte +0%", 22, 30, 28, 4, nil, "left")
@@ -535,7 +839,8 @@ H.text(statsCard, "Gems", "Gemas x1", 22, 102, 28, 4, nil, "left")
 
 -- Monedas: arriba a la derecha, ámbar con borde negro.
 local waveLabel = H.text(design, "Oleada", "", 960, 214, 40, 12)
-local walletCard = H.rect(design, "Monedas", 1568, 236, 330, 104, 18, 2) -- y=236: separada del botón de misión
+local walletCard = H.rect(design, "Monedas", 1568, 236, 330, 104, 18, 2)
+local walletFit = H.new("UIScale", { Name = "ResponsiveScale" }, walletCard) -- y=236: separada del botón de misión
 H.grad(walletCard, M.COLOR.amber[1], M.COLOR.amber[3])
 H.ink(walletCard, 4)
 
@@ -579,6 +884,7 @@ H.text(walletCard, "Gemas", "0", 72, 81, 34, 4, nil, "left")
 local boostCard = H.rect(design, "Pocion", 22, 956, 330, 100, 18, 2)
 H.grad(boostCard, M.COLOR.lime[1], M.COLOR.lime[3])
 H.ink(boostCard, 4)
+local boostFit = H.new("UIScale", { Name = "ResponsiveScale" }, boostCard)
 local boostPop = H.new("UIScale", { Name = "Pop" }, boostCard)
 boostCard.Visible = false
 
@@ -601,6 +907,71 @@ H.grad(boostFill, M.COLOR.gold[1], M.COLOR.gold[3])
 H.text(boostCard, "Sub", "Poción de XP", 84, 82, 20, 5, nil, "left")
 local boostQueue = H.text(boostCard, "Cola", "", 312, 82, 20, 5, nil, "right")
 
+local function applyResponsiveLayout()
+	local camera = workspace.CurrentCamera
+	local viewportWidth = if camera then camera.ViewportSize.X else designWidth * fit.Scale
+	local railScale = if camera then math.clamp(camera.ViewportSize.Y / 1080, 0.6, 1) else fit.Scale
+	local railHalfWidth = 22 + 112 * railScale / math.max(fit.Scale, 0.01)
+	local safeCardWidth = math.max(0, designWidth - 2 * railHalfWidth - 16)
+	local compact = viewportWidth < 1100 or designWidth < 1500
+	compactHud = compact
+	-- Use the available corridor width; short landscape screens can grow cards without overflowing the rails.
+	hudCardScale = if compact then math.clamp(safeCardWidth / 330, 0.4, 1.6) else 1
+	xpFit.Scale = hudCardScale
+	walletFit.Scale = hudCardScale
+	statsFit.Scale = hudCardScale
+	boostFit.Scale = hudCardScale
+
+	if compact then
+		local center = designWidth / 2
+		-- Keep the top cards in the safe corridor between the two button rails.
+		xpCard.AnchorPoint = Vector2.new(0.5, 0)
+		xpCard.Position = UDim2.fromOffset(center, 70)
+		walletCard.AnchorPoint = Vector2.new(0.5, 0)
+		walletCard.Position = UDim2.fromOffset(center, 70 + 110 * hudCardScale + 14)
+		waveLabel.AnchorPoint = Vector2.new(0.5, 0)
+		waveLabel.Position = UDim2.fromOffset(center, 70 + 214 * hudCardScale + 32)
+
+		-- Stats and active boost sit below the side rails, stacked in the middle.
+		statsCard.AnchorPoint = Vector2.new(0.5, 1)
+		statsCard.Position = UDim2.new(0.5, 0, 1, -12)
+		boostCard.AnchorPoint = Vector2.new(0.5, 1)
+		boostCard.Position = UDim2.new(0.5, 0, 1, -(12 + 128 * hudCardScale + 12))
+	else
+		-- Desktop: cards are pulled inward from the rails to prevent overlap.
+		xpCard.AnchorPoint = Vector2.new(0, 0)
+		xpCard.Position = UDim2.fromOffset(150, 136)
+		walletCard.AnchorPoint = Vector2.new(0, 0)
+		walletCard.Position = UDim2.fromOffset(designWidth - 540, 236)
+		statsCard.AnchorPoint = Vector2.new(0, 0)
+		statsCard.Position = UDim2.fromOffset(150, 812)
+		boostCard.AnchorPoint = Vector2.new(0, 0)
+		boostCard.Position = UDim2.fromOffset(22, 956)
+		waveLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+		waveLabel.Position = UDim2.fromOffset(designWidth / 2, 214)
+	end
+end
+
+local cameraViewportConnection: RBXScriptConnection? = nil
+local function bindResponsiveCamera()
+	if cameraViewportConnection ~= nil then
+		cameraViewportConnection:Disconnect()
+		cameraViewportConnection = nil
+	end
+	local camera = workspace.CurrentCamera
+	if camera ~= nil then
+		refit()
+		applyResponsiveLayout()
+		cameraViewportConnection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+			refit()
+			applyResponsiveLayout()
+		end)
+	end
+end
+
+bindResponsiveCamera()
+workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(bindResponsiveCamera)
+
 task.spawn(function()
 	local peak = 0 -- el mayor tiempo restante visto: la barra se vacía respecto a él
 	local shown = false
@@ -618,8 +989,12 @@ task.spawn(function()
 			if not shown then
 				shown = true
 				boostCard.Visible = true
-				boostPop.Scale = 0.6
-				TweenService:Create(boostPop, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+				if M.PREFERENCES.reducedMotion or GuiService.ReducedMotionEnabled then
+					boostPop.Scale = 1
+				else
+					boostPop.Scale = 0.6
+					TweenService:Create(boostPop, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+				end
 			end
 		else
 			peak = 0
@@ -637,34 +1012,44 @@ local function setText(parent: Instance, name: string, value: string)
 end
 
 local function floatText(x: number, y: number, value: string, color: Color3)
+	if compactHud then
+		x = designWidth / 2 - (330 * hudCardScale) / 2 + 18
+		y = walletCard.Position.Y.Offset + 34 * hudCardScale
+	end
 	local name = "Aviso" .. tostring(math.random(1, 1e9))
 	H.text(design, name, value, x, y, 46, 12, color, "left")
 	local l = design:FindFirstChild(name)
 	if l ~= nil and l:IsA("TextLabel") then
 		-- Entra con un pequeño rebote de escala y luego sube y se desvanece.
-		local pop = Instance.new("UIScale")
-		pop.Scale = 0.5
-		pop.Parent = l
-		TweenService:Create(pop, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-		TweenService:Create(l, TweenInfo.new(1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			Position = UDim2.fromOffset(x, y - 60),
-			TextTransparency = 1,
-			TextStrokeTransparency = 1,
-		}):Play()
-		-- El texto grande trae una sombra hermana ("<nombre>Drop") que también hay que quitar; si no, queda pegada.
 		local drop = design:FindFirstChild(name .. "Drop")
-		if drop ~= nil and drop:IsA("TextLabel") then
-			TweenService:Create(drop, TweenInfo.new(1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				Position = UDim2.fromOffset(x, y - 56),
+		if M.PREFERENCES.reducedMotion or GuiService.ReducedMotionEnabled then
+			-- Keep gain text still; remove it after the same short reading window without movement.
+			pop.Scale = 1
+			task.delay(1.3, function()
+				if l.Parent ~= nil then l:Destroy() end
+				if drop ~= nil and drop.Parent ~= nil then drop:Destroy() end
+			end)
+		else
+			pop.Scale = 0.5
+			pop.Parent = l
+			TweenService:Create(pop, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+			TweenService:Create(l, TweenInfo.new(1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Position = UDim2.fromOffset(x, y - 60),
 				TextTransparency = 1,
+				TextStrokeTransparency = 1,
 			}):Play()
-		end
-		task.delay(1.3, function()
-			l:Destroy()
-			if drop ~= nil then
-				drop:Destroy()
+			-- El texto grande trae una sombra hermana ("<nombre>Drop") que también hay que quitar.
+			if drop ~= nil and drop:IsA("TextLabel") then
+				TweenService:Create(drop, TweenInfo.new(1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+					Position = UDim2.fromOffset(x, y - 56),
+					TextTransparency = 1,
+				}):Play()
 			end
-		end)
+			task.delay(1.3, function()
+				if l.Parent ~= nil then l:Destroy() end
+				if drop ~= nil and drop.Parent ~= nil then drop:Destroy() end
+			end)
+		end
 	end
 end
 
@@ -695,7 +1080,12 @@ local function refreshProgress()
 
 	setLabel(levelCircle, "Label", tostring(level))
 	setText(xpCard, "Xp", `{math.floor(xp - floorXp)} / {span} XP`)
-	TweenService:Create(xpFill, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.fromOffset(math.floor(fraction * 218), 22) }):Play()
+	local targetSize = UDim2.fromOffset(math.floor(fraction * 218), 22)
+	if M.PREFERENCES.reducedMotion or GuiService.ReducedMotionEnabled then
+		xpFill.Size = targetSize
+	else
+		TweenService:Create(xpFill, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = targetSize }):Play()
+	end
 end
 
 local function refreshStats()
@@ -771,8 +1161,8 @@ if walletFx ~= nil then
 	end)
 end
 
--- Ventana de modalidades: una tarjeta por modalidad, con su descripción y un botón que lleva a la entrada.
--- La lista de jefes (nivel mínimo y si está bloqueado) viene del servidor al abrirla y al subir de nivel.
+-- Ventana de modalidades: tarjetas diferenciadas para supervivencia y jefes.
+-- La lista y el bloqueo de jefes proceden del servidor; el cliente solo los presenta.
 local goToModeRemote = if remotes then remotes:FindFirstChild("GoToMode") :: RemoteEvent? else nil
 local bossList = if remotes then remotes:FindFirstChild("BossList") :: RemoteFunction? else nil
 
@@ -799,38 +1189,85 @@ local function buildModesWindow(): ScreenGui
 	local win = H.rect(stage, "Window", 0, 0, W, Hh, 14, 1)
 	H.ink(win, 4)
 	H.studs(win, Vector2.new(50, 46), 0.8, 12, 1)
-	H.text(stage, "Title", "Modalidades", W / 2, 0, 50, 8)
+	-- El título queda dentro del lienzo; el anterior estaba centrado en Y=0 y se cortaba.
+	H.text(stage, "Title", "MODALIDADES", W / 2, 43, 46, 8)
 	local close = H.button(stage, "Close", W - 42, -26, 66, 70, 12, M.COLOR.red, 9, { plain = true, action = "close" })
 	H.text(close, "X", "X", 33, 32, 56, 10)
 
 	local cardW = (W - 90) / 2
-	local function modeCard(id: string, x: number, pal: { Color3 }, heading: string, body: string, offer: string): TextLabel
+	local function modeCard(
+		id: string,
+		x: number,
+		pal: { Color3 },
+		heading: string,
+		glyph: string,
+		tag: string,
+		body: string,
+		offer: string,
+		buttonText: string
+	): (TextLabel, TextLabel)
 		local card = H.rect(stage, id, x, 110, cardW, 470, 16, 2)
 		H.grad(card, pal[1], pal[3])
 		H.ink(card, 4)
-		H.text(card, "Titulo", heading, cardW / 2, 46, 44, 5)
-		local text = Label.box(card, "Body", body, 20, 196, cardW - 40, 170, 24, 5)
-		local btn = H.button(card, "Ir", (cardW - 320) / 2, 390, 320, 60, 16, M.COLOR.lime, 5, { action = "go", offer = offer })
-		H.text(btn, "Label", "IR A LA ENTRADA", 160, 30, 30, btn.ZIndex + 1)
-		return text :: TextLabel
+		H.text(card, "Titulo", heading, cardW / 2, 38, 38, 5)
+
+		-- Emblema vectorial grande: no depende de imágenes externas ni de IDs de Creator Store.
+		local emblem = H.rect(card, "Emblem", cardW / 2 - 62, 82, 124, 124, 62, 3, Color3.fromRGB(20, 10, 35))
+		emblem.BackgroundTransparency = 0.16
+		H.ink(emblem, 3, WHITE)
+		H.glyph(emblem, "Glyph", glyph, 62, 62, 86, pal, 6)
+
+		local ribbon = H.rect(card, "Tag", cardW / 2 - 158, 220, 316, 34, 14, 4, Color3.fromRGB(12, 8, 24))
+		ribbon.BackgroundTransparency = 0.12
+		H.ink(ribbon, 2, pal[1])
+		H.text(ribbon, "Label", tag, 158, 17, 16, 6, WHITE)
+
+		local bodyLabel = Label.box(card, "Body", body, 24, 263, cardW - 48, 108, 19, 5, WHITE)
+		local statusLabel = H.text(card, "Status", "", cardW / 2, 381, 17, 6, WHITE)
+		local btn = H.button(card, "Ir", (cardW - 320) / 2, 398, 320, 60, 16, pal, 5, { action = "go", offer = offer, lip = 5 })
+		H.text(btn, "Label", buttonText, 160, 30, 25, btn.ZIndex + 1)
+		return bodyLabel :: TextLabel, statusLabel :: TextLabel
 	end
 
-	local oleadasBody = table.concat({
-		"20 oleadas contra mobs que crecen cada ronda.",
-		"",
-		"Llegas a la arena y eliges dificultad",
-		"en los pads verdes del lobby.",
-		"",
-		"Hasta 4 jugadores · sin requisito",
+	local waveBody = table.concat({
+		"Resiste 20 oleadas de enemigos cada vez más fuertes.",
+		"Entra por el portal verde y elige la dificultad en la arena.",
 	}, "\n")
-	modeCard("Oleadas", 30, M.COLOR.lime, "OLEADAS", oleadasBody, "wave")
-	modeCard("Jefes", 60 + cardW, M.COLOR.red, "JEFES", "Cargando jefes...", "boss")
+	local _, waveStatus = modeCard(
+		"Oleadas",
+		30,
+		M.COLOR.lime,
+		"OLEADAS",
+		"waves",
+		"SUPERVIVENCIA · 20 OLEADAS",
+		waveBody,
+		"wave",
+		"IR A OLEADAS"
+	)
+	waveStatus.Text = "HASTA 4 JUGADORES · SIN REQUISITO"
+
+	local bossBody, bossStatus = modeCard(
+		"Jefes",
+		60 + cardW,
+		M.COLOR.red,
+		"JEFES",
+		"boss",
+		"RETO DE JEFES · GRUPO DE 4",
+		"Consultando los jefes disponibles...",
+		"boss",
+		"IR A JEFES"
+	)
+	bossStatus.Text = "CARGANDO LISTA..."
 
 	M.live(gui, {
 		go = function(offer: any)
-			if goToModeRemote ~= nil then
-				goToModeRemote:FireServer({ mode = tostring(offer) })
+			if goToModeRemote == nil then
+				showNotice("Modalidad no disponible", "El servidor todavía no ha publicado la entrada de esta modalidad.")
+				return
 			end
+			goToModeRemote:FireServer({ mode = tostring(offer) })
+			-- La entrada la resuelve el servidor; cerrar el panel deja visible la arena y los avisos.
+			M.show(gui, false)
 		end,
 	})
 	return gui
@@ -839,40 +1276,98 @@ end
 local modesGui = buildModesWindow()
 screens.FolkModos = modesGui
 local refreshModesWindow: () -> ()
+local bossRefreshInFlight = false
+local bossRefreshQueued = false
+
 refreshModesWindow = function()
-	local lines = { "Entrada: pads rojos en la sala de jefes.", "Hasta 4 jugadores.", "" }
-	local okList, list = false, nil
-	if bossList ~= nil then
-		local remote = bossList :: RemoteFunction
-		okList, list = pcall(function()
-			return remote:InvokeServer()
-		end)
+	if not modesGui.Enabled then
+		return
 	end
-	if okList and type(list) == "table" and #list > 0 then
-		for _, boss in list do
-			local state = if boss.locked then `nivel {boss.minLevel} · bloqueado` else "disponible"
-			table.insert(lines, `{boss.name}: {state}`)
+	if bossRefreshInFlight then
+		bossRefreshQueued = true
+		return
+	end
+
+	bossRefreshInFlight = true
+	repeat
+		bossRefreshQueued = false
+		local okList, list = false, nil
+		if bossList ~= nil then
+			local remote = bossList :: RemoteFunction
+			okList, list = pcall(function()
+				return remote:InvokeServer()
+			end)
 		end
-	else
-		table.insert(lines, "No hay jefes disponibles ahora.")
-	end
-	table.insert(lines, "")
-	table.insert(lines, `Tu nivel: {attributeNumber("Level")}`)
-	local jefes = modesGui:FindFirstChild("Jefes", true)
-	local body = if jefes then jefes:FindFirstChild("Body") else nil
-	if body ~= nil and body:IsA("TextLabel") then
-		body.Text = table.concat(lines, "\n")
-	end
+
+		if modesGui.Enabled then
+			local currentLevel = math.max(1, math.floor(attributeNumber("Level")))
+			local body = modesGui:FindFirstChild("Body", true)
+			local status = modesGui:FindFirstChild("Status", true)
+			local rows: { { name: string, minLevel: number, locked: boolean } } = {}
+			if okList and type(list) == "table" then
+				for _, boss in list do
+					if type(boss) == "table" then
+						local name = if type(boss.name) == "string" then boss.name elseif type(boss.id) == "string" then boss.id else "Jefe"
+						local minLevel = math.max(1, math.floor(tonumber(boss.minLevel) or 1))
+						local locked = boss.locked == true or currentLevel < minLevel
+						table.insert(rows, { name = name, minLevel = minLevel, locked = locked })
+					end
+				end
+				table.sort(rows, function(a, b)
+					if a.minLevel ~= b.minLevel then
+						return a.minLevel < b.minLevel
+					end
+					return a.name < b.name
+				end)
+			end
+
+			if body ~= nil and body:IsA("TextLabel") then
+				if not okList then
+					body.Text = "No se pudo consultar la lista. Vuelve a abrir esta pantalla para intentarlo de nuevo."
+				elseif #rows == 0 then
+					body.Text = "No hay jefes configurados en este momento."
+				else
+					local lines = {}
+					for _, boss in rows do
+						local state = if boss.locked then "bloqueado" else "disponible"
+						local levelText = if boss.locked then " · nivel " .. tostring(boss.minLevel) else ""
+						table.insert(lines, boss.name .. " · " .. state .. levelText)
+					end
+					body.Text = table.concat(lines, "\n")
+				end
+			end
+
+			if status ~= nil and status:IsA("TextLabel") then
+				local unlocked = 0
+				for _, boss in rows do
+					if not boss.locked then unlocked += 1 end
+				end
+				if not okList then
+					status.Text = "NO SE PUDO CARGAR LA LISTA"
+					status.TextColor3 = M.COLOR.amber[1]
+				elseif #rows == 0 then
+					status.Text = "SIN JEFES CONFIGURADOS"
+					status.TextColor3 = WHITE
+				else
+					status.Text = string.format("%d/%d DISPONIBLES · NIVEL %d", unlocked, #rows, currentLevel)
+					status.TextColor3 = if unlocked > 0 then M.COLOR.lime[1] else M.COLOR.amber[1]
+				end
+			end
+		end
+	until not bossRefreshQueued or not modesGui.Enabled
+	bossRefreshInFlight = false
 end
+
 modesGui:GetPropertyChangedSignal("Enabled"):Connect(function()
 	if modesGui.Enabled then
 		task.spawn(refreshModesWindow)
 	end
 end)
 player:GetAttributeChangedSignal("Level"):Connect(function()
-	task.spawn(refreshModesWindow)
+	if modesGui.Enabled then
+		task.spawn(refreshModesWindow)
+	end
 end)
-task.spawn(refreshModesWindow)
 
 -- Oleadas y jefes comparten el canal WaveFx. Los mensajes de jefe llevan el campo "boss".
 local WAVE_ERRORS: { [string]: string } = {
@@ -949,5 +1444,79 @@ if waveFx ~= nil then
 	end)
 end
 
+
+
+-- Índice como lanzador: cada tarjeta abre una ventana real ya registrada en screens.
+local function buildIndexWindow(): ScreenGui
+	local W, HEIGHT = 760, 620
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "FolkIndice"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 40
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.Enabled = false
+	gui:SetAttribute("FolkStud", "index")
+	gui:SetAttribute("NeedW", W + 64)
+	gui:SetAttribute("NeedH", HEIGHT + 90)
+	gui.Parent = pg
+
+	local root = H.new("Frame", { Name = "Root", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, HEIGHT) }, gui)
+	H.new("UIScale", { Name = "Fit" }, root)
+	local stage = H.new("Frame", { Name = "Stage", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, root)
+	H.new("UIScale", { Name = "Pop" }, stage)
+
+	H.shadow(stage, "Sombra", 0, 6, W, HEIGHT, 16, 1)
+	local window = H.rect(stage, "Window", 0, 0, W, HEIGHT, 16, 2)
+	H.grad(window, M.COLOR.hudBlue[1], M.COLOR.hudBlue[3])
+	H.ink(window, 4)
+	H.studs(window, Vector2.new(50, 46), 0.82, 14, 2)
+	H.text(stage, "Title", "ÍNDICE", W / 2, 42, 48, 7)
+	local close = H.button(stage, "Close", W - 42, -24, 66, 70, 12, M.COLOR.red, 9, { plain = true, action = "close" })
+	H.text(close, "X", "X", 33, 32, 56, 10)
+	Label.box(stage, "Sub", "Acceso directo a las pantallas del juego.", 40, 78, W - 80, 36, 20, 6, WHITE)
+
+	local entries: { IndexEntry } = {
+		{ label = "INICIO", target = "FolkInicio", glyph = "home", color = M.COLOR.pink },
+		{ label = "TIENDA", target = "FolkTienda", icon = M.ART.shop, color = M.COLOR.hudShop },
+		{ label = "RANGO", target = "FolkRango", icon = M.ART.rebirth, color = M.COLOR.hudPurple },
+		{ label = "MEJORAS", target = "FolkMejoras", glyph = "upgrade", color = M.COLOR.lime },
+		{ label = "MOCHILA", target = "FolkMochila", glyph = "backpack", color = M.COLOR.amber },
+		{ label = "HABILIDADES", target = "FolkFrutas", glyph = "fruit", color = M.COLOR.orange },
+		{ label = "MODOS", target = "FolkModos", glyph = "modes", color = M.COLOR.purple },
+		{ label = "PREMIOS", target = "FolkPremios", icon = M.ART.gift, color = M.COLOR.amber },
+		{ label = "AJUSTES", target = "FolkAjustes", glyph = "settings", color = M.COLOR.crimson },
+	}
+
+	for index, entry in entries do
+		if screens[entry.target] ~= nil then
+			local col = (index - 1) % 3
+			local row = math.floor((index - 1) / 3)
+			local x = 30 + col * 236
+			local y = 132 + row * 130
+			local button = H.button(stage, "Open_" .. entry.target, x, y, 220, 112, 14, entry.color, 5, { action = "openEntry", offer = entry.target, lip = 5 })
+			if entry.icon then
+				H.art(button, "Icon", entry.icon, 110, 42, 62, button.ZIndex + 1)
+			elseif entry.glyph then
+				H.glyph(button, "Icon", entry.glyph, 110, 42, 54, entry.color, button.ZIndex + 1)
+			end
+			H.text(button, "Label", entry.label, 110, 86, 19, button.ZIndex + 2)
+		end
+	end
+
+	Label.box(stage, "Hint", "Las tarjetas abren las mismas ventanas que los botones laterales.", 40, 542, W - 80, 38, 16, 5, WHITE)
+	M.live(gui, {
+		openEntry = function(targetName: any)
+			local target = screens[tostring(targetName)]
+			if target ~= nil and target ~= gui then
+				M.show(gui, false)
+				M.show(target, true)
+			end
+		end,
+	})
+	return gui
+end
+
+screens.FolkIndice = buildIndexWindow()
 
 print("[FolkHud] lista")
