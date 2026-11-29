@@ -10115,7 +10115,7 @@ def v47_sabaody_upgrade(root, seed):
               V45_LILAC,root,ns=18,nm=5)
     # Seis arcos de burbuja articulan las rutas entre los barrios.
     arches=((-250,18,42,28,math.pi/2),(-174,95,34,25,0),
-            (-30,265,36,30,0),(190,228,38,31,0),
+            (45,290,36,30,0),(190,228,38,31,0),
             (300,32,40,30,math.pi/2),(150,-205,38,30,0))
     for i,(x,y,w,h,yaw) in enumerate(arches):
         v47_sky_arch(root,f"V47_Sabaody_PuertaBurbuja{i}",x,y,w,h,yaw,
@@ -10177,7 +10177,7 @@ def v47_sabaody_upgrade(root, seed):
     v13_flagstone_court(root,"V47_Sabaody_PlazaSubastas",154,0,112,72,
                         (226,232,218),V45_CORAL,z=0.35,rows=9)
     v47_sky_arch(root,"V47_Sabaody_GranArcoSubastas",154,-38,74,42,
-                 math.pi/2,V45_CLOUD,V45_CORAL,V45_LILAC)
+                 0.0,V45_CLOUD,V45_CORAL,V45_LILAC)
     for side in (-1,1):
         x=154+side*47
         cyl(f"V47_Sabaody_TorreSubastas{side}",7,37,(x,8,18.5),
