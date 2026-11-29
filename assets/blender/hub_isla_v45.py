@@ -9228,8 +9228,9 @@ def v45_sky_temple(root, x, y):
     cone("V45_Skypiea_PuntaCupula",1.3,0,12,(x,y+8,86),V45_SKY_GOLD,root,verts=8)
     # Escalinata frontal ancha y simetrica.
     for k in range(12):
+        # El extremo junto al santuario queda alto; la escalinata desciende hacia el patio.
         box(f"V45_Skypiea_TemploEscalon{k}",(36+k*4,5,1.1),
-            (x,y-42-k*4.8,10+k*0.55),V45_CLOUD,root,bevel=0.0)
+            (x,y-42-k*4.8,7.2-k*0.55),V45_CLOUD,root,bevel=0.0)
 
 
 def v45_sky_bridge(root, name, a, b, width, deck, trim, rise=9.0):
