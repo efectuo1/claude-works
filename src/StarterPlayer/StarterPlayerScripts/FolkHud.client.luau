@@ -231,12 +231,13 @@ local function buildShopWindow(): ScreenGui
 
 	-- Pestañas de sección: TODO, CAMBIO, PASES, FRUTAS
 	local tabBtn: { [string]: any } = {}
-	local tabW, tabGap = 156, 8
+	-- Five tabs must fit the 640-unit window; the previous 156px tabs overflowed it.
+	local tabW, tabGap = 106, 7
 	for i, name in { "todo", "cambio", "pases", "frutas", "pociones" } do
 		local x = (W - (5 * tabW + 4 * tabGap)) / 2 + (i - 1) * (tabW + tabGap)
 		local b = H.button(stage, "Tab_" .. name, x, 130, tabW, 46, 12, M.COLOR.purple, 6, { action = "tab", offer = name, lip = 5 })
 		tabBtn[name] = b
-		H.text(b, "Label", string.upper(name), tabW / 2, 23, 22, b.ZIndex + 1)
+		H.text(b, "Label", string.upper(name), tabW / 2, 23, 17, b.ZIndex + 1)
 	end
 
 	local function exchangeCard(y: number, name: string, title: string, rate: string, pal: { Color3 }, direction: string)
