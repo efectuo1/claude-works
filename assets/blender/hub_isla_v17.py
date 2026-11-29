@@ -2997,7 +2997,8 @@ def v12_fortress_quarter(root, name, x, y, w, d, wall, roof, trim):
     for side in (-1, 1):
         box(f"{name}_Ala{side}", (w * 0.26, d * 0.78, 28), (x + side * w * 0.34, y, 21), wall, root)
         box(f"{name}_TejadoAla{side}", (w * 0.29, d * 0.84, 5), (x + side * w * 0.34, y, 37), roof, root, bevel=0.0)
-    box(f"{name}_Fondo", (w * 0.6, d * 0.22, 38), (x, y + d * 0.36, 26), wall, root)    v9_pagoda(root, f"{name}_Torre", x, y + d * 0.18, base=min(w, d) * 0.55,
+    box(f"{name}_Fondo", (w * 0.6, d * 0.22, 38), (x, y + d * 0.36, 26), wall, root)
+    v9_pagoda(root, f"{name}_Torre", x, y + d * 0.18, base=min(w, d) * 0.55,
               floors=4, wall=wall, roof=roof, trim=trim, gold=V12_GOLD)
     for side in (-1, 1):
         v11_dome_tower(root, f"{name}_TorreVigia{side}", x + side * (w * 0.48), y - d * 0.4,
