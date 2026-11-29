@@ -25,3 +25,6 @@ No se recibió el ZIP de FOLK Icon Pack. Para no bloquear el HUD, se añadieron 
 ## Límites
 - No se ha añadido una imagen falsa ni se ha afirmado que el pack FOLK esté presente.
 - No se han cambiado economía, inventario, remotos ni lógica de juego.
+
+## Ajuste adicional de pantallas bajas
+La capa de estadísticas baja su escala hasta ajustarse a la altura real del viewport, incluso en horizontal. Las tarjetas centrales calculan su tamaño a partir del espacio libre entre los raíles y pueden crecer cuando hay anchura suficiente.
