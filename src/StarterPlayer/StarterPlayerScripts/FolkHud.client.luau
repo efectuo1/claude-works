@@ -1,8 +1,8 @@
 --!strict
 --[[
-	HUD con el kit Folk Stud UI. Izquierda: TIENDA, RANGO, MEJORAS e ÍNDICE. Derecha: FRUTAS,
-	MODOS, INICIO y AJUSTES. RANGO usa la ventana de rebirth del kit con datos reales.
-	Las secciones sin sistema muestran un aviso "Próximamente". La lógica la decide el servidor.
+	HUD con el kit Folk Stud UI. Los raíles laterales abren la tienda, rangos, mejoras,
+	índice, mochila, habilidades, modos, premios, inicio y ajustes.
+	Los paneles nuevos leen definiciones compartidas; el cliente solo presenta los datos.
 ]]
 
 print("[FolkHud] iniciando")
@@ -29,6 +29,14 @@ end
 local M = require(ReplicatedStorage:WaitForChild("FolkStudUI"))
 local H = M.helpers
 local Label = require(ReplicatedStorage.Ui.Label)
+
+type IndexEntry = {
+	label: string,
+	target: string,
+	glyph: string?,
+	icon: string?,
+	color: { Color3 },
+}
 
 local player = Players.LocalPlayer
 local pg = player:WaitForChild("PlayerGui")
@@ -1361,13 +1369,6 @@ local function buildIndexWindow(): ScreenGui
 	H.text(close, "X", "X", 33, 32, 56, 10)
 	Label.box(stage, "Sub", "Acceso directo a las pantallas del juego.", 40, 78, W - 80, 36, 20, 6, WHITE)
 
-	type IndexEntry = {
-		label: string,
-		target: string,
-		glyph: string?,
-		icon: string?,
-		color: { Color3 },
-	}
 	local entries: { IndexEntry } = {
 		{ label = "INICIO", target = "FolkInicio", glyph = "home", color = M.COLOR.pink },
 		{ label = "TIENDA", target = "FolkTienda", icon = M.ART.shop, color = M.COLOR.hudShop },
