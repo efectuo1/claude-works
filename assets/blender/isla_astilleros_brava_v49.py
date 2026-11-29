@@ -605,11 +605,11 @@ class _DetailBatch:
         world = self.base._xf(verts, (0,0,0), 0, 0, 0)
         self._push(material, world, faces)
 
-    def annulus(self, inner, outer, z, height, material, sides=48):
+    def annulus(self, inner, outer, z, height, material, sides=48, loc=(0.0,0.0)):
         n = max(8, int(sides))
         verts = []
         for radius, level in ((outer,z), (outer,z+height), (inner,z), (inner,z+height)):
-            verts += [(radius*math.cos(2*PI*i/n), radius*math.sin(2*PI*i/n), level) for i in range(n)]
+            verts += [(loc[0]+radius*math.cos(2*PI*i/n), loc[1]+radius*math.sin(2*PI*i/n), level) for i in range(n)]
         faces = []
         for i in range(n):
             j = (i+1)%n
@@ -681,7 +681,7 @@ def mejorar_astilleros_brava_v49(b):
     # Tres plazas de distrito: fuentes, pavimento radial, columnas y faroles.
     for district, ac in enumerate(CENTROS_SECTOR):
         px,py = 49.0*math.cos(ac),49.0*math.sin(ac)
-        d.annulus(5.8,7.0,G+0.08,0.22,"bronce",40)
+        d.annulus(5.8,7.0,G+0.08,0.22,"bronce",40,loc=(px,py))
         # Reubicar la corona de la plaza alrededor de su centro mediante piezas locales.
         for k in range(12):
             a = 2*PI*k/12
@@ -690,7 +690,7 @@ def mejorar_astilleros_brava_v49(b):
             d.cyl(0.55,0.55,0.32,(x,y,G+3.8),"bronce",8)
         d.cyl(2.2,1.8,1.0,(px,py,G),"turquesa",12)
         d.cyl(1.15,0.25,2.7,(px,py,G+1),"vidriera",10)
-        d.annulus(2.6,3.0,G+0.2,0.16,"marfil",32)
+        d.annulus(2.6,3.0,G+0.2,0.16,"marfil",32,loc=(px,py))
         for k in range(8):
             a=2*PI*k/8
             x,y=px+4.3*math.cos(a),py+4.3*math.sin(a)
@@ -779,7 +779,6 @@ def mejorar_astilleros_brava_v49(b):
         return (xx,yy,z)
     d.box(9.0,7.0,3.0,ship_point(0,49,10.4),"madera_c",rz=a)
     d.box(7.6,5.2,2.1,ship_point(0,49,13.4),"crema",rz=a)
-    d.gable if False else None
     for side in (-1,1):
         for y in range(45,80,4):
             d.cyl(0.18,0.18,1.15,ship_point(side*5.2,y,3.1),"bronce",6)
@@ -787,7 +786,7 @@ def mejorar_astilleros_brava_v49(b):
         for y in (48,62,75):
             d.cyl(0.42,0.32,0.55,ship_point(side*5.0,y,3.5),"vidriera",10,ry=PI/2)
     for y, mast_z in ((51,22),(63,25),(75,21)):
-        d.beam(ship_point(0,y,4),ship_point(0,y,mast_z),"0.0" if False else 0.42,"madera")
+        d.beam(ship_point(0,y,4),ship_point(0,y,mast_z),0.42,"madera")
         d.beam(ship_point(-7,y,mast_z*0.68),ship_point(7,y,mast_z*0.68),0.35,"madera_c")
         d.beam(ship_point(-6,y, mast_z*0.70),ship_point(0,y,mast_z*0.70+1.6),0.18,"marfil")
         d.beam(ship_point(0,y,mast_z*0.70+1.6),ship_point(6,y,mast_z*0.70),0.18,"marfil")
@@ -801,8 +800,6 @@ def mejorar_astilleros_brava_v49(b):
         for side in (-1,1):
             x,y=_rot2(side*13.0,61.0,angle)
             d.beam((x,y,G),(x,y,G+22),0.9,"metal")
-            tx,ty=_rot2(side*13.0,61.0,angle)
-            d.beam((tx,ty,G+22),_rot2(0,61.0,angle)+(G+22,) if False else (0,0,0),0.1,"metal") if False else None
         p1=_rot2(-13.0,61.0,angle); p2=_rot2(13.0,61.0,angle)
         d.beam((p1[0],p1[1],G+22),(p2[0],p2[1],G+22),0.85,"metal")
         mid=_rot2(0,61.0,angle)
