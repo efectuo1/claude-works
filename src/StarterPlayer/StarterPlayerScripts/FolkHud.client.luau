@@ -16,6 +16,7 @@ local Rewards = require(ReplicatedStorage.Shared.Util.Rewards)
 local Shop = require(ReplicatedStorage.Shared.Definitions.Shop)
 local Potions = require(ReplicatedStorage.Shared.Definitions.Potions)
 local Abilities = require(ReplicatedStorage.Shared.Definitions.Abilities)
+local Types = require(ReplicatedStorage.Shared.Types)
 local MarketplaceService = game:GetService("MarketplaceService")
 -- Si el módulo de imágenes no está, el HUD sigue funcionando con sus iconos de respaldo.
 local okAssets, UiAssets = pcall(function()
@@ -599,7 +600,7 @@ local function buildAbilitiesWindow(): ScreenGui
 	local levelLine = H.text(stage, "LevelLine", "", W / 2, 91, 22, 6, WHITE)
 	Label.box(stage, "Controls", "Usa las teclas 1–4 o despliega HABILIDADES en la pantalla para usar los botones táctiles.", 44, 108, W - 88, 42, 18, 6, WHITE)
 
-	local ordered = {}
+	local ordered: { Types.AbilityDef } = {}
 	for _, ability in Abilities do
 		table.insert(ordered, ability)
 	end
@@ -1360,7 +1361,14 @@ local function buildIndexWindow(): ScreenGui
 	H.text(close, "X", "X", 33, 32, 56, 10)
 	Label.box(stage, "Sub", "Acceso directo a las pantallas del juego.", 40, 78, W - 80, 36, 20, 6, WHITE)
 
-	local entries = {
+	type IndexEntry = {
+		label: string,
+		target: string,
+		glyph: string?,
+		icon: string?,
+		color: { Color3 },
+	}
+	local entries: { IndexEntry } = {
 		{ label = "INICIO", target = "FolkInicio", glyph = "home", color = M.COLOR.pink },
 		{ label = "TIENDA", target = "FolkTienda", icon = M.ART.shop, color = M.COLOR.hudShop },
 		{ label = "RANGO", target = "FolkRango", icon = M.ART.rebirth, color = M.COLOR.hudPurple },
