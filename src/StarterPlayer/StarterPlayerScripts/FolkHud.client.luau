@@ -459,7 +459,91 @@ addSection("FolkMejoras", "Mejoras", "Las mejoras de frutas y jutsus llegarán e
 addSection("FolkIndice", "Índice", "Tienda: cambia oro y gemas, y mira los pases.\nRango: sube de nivel para multiplicar tus ganancias.\nModos: oleadas en la arena.\nAjustes y frutas: pronto.")
 addSection("FolkFrutas", "Frutas y jutsus", "Por ahora combates con las habilidades 1 a 4, o con los botones de abajo.\nLas frutas se añadirán más adelante.")
 addSection("FolkInicio", "Inicio", "Bienvenido. Mata zombis para ganar oro y gemas.\nEntra al portal de oleadas cuando quieras un reto.\nAbre la tienda para cambiar oro por gemas.")
-addSection("FolkAjustes", "Ajustes", "Los ajustes de sonido y gráficos llegarán en una próxima parte.")
+
+-- Ajustes funcionales de accesibilidad local: no simulan opciones de audio que aún no existen.
+local function buildSettingsWindow(): ScreenGui
+	local W, HEIGHT = 620, 460
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "FolkAjustes"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 40
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.Enabled = false
+	gui:SetAttribute("FolkStud", "settings")
+	gui:SetAttribute("NeedW", W + 64)
+	gui:SetAttribute("NeedH", HEIGHT + 90)
+	gui.Parent = pg
+
+	local root = H.new("Frame", { Name = "Root", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, HEIGHT) }, gui)
+	H.new("UIScale", { Name = "Fit" }, root)
+	local stage = H.new("Frame", { Name = "Stage", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, root)
+	H.new("UIScale", { Name = "Pop" }, stage)
+
+	H.shadow(stage, "Sombra", 0, 6, W, HEIGHT, 16, 1)
+	local card = H.rect(stage, "Window", 0, 0, W, HEIGHT, 16, 2)
+	H.grad(card, M.COLOR.hudPurple[1], M.COLOR.hudPurple[3])
+	H.ink(card, 4)
+	H.studs(card, Vector2.new(50, 46), 0.82, 14, 2)
+	H.text(stage, "Title", "AJUSTES", W / 2, 42, 48, 7)
+	local close = H.button(stage, "Close", W - 42, -24, 66, 70, 12, M.COLOR.red, 9, { plain = true, action = "close" })
+	H.text(close, "X", "X", 33, 32, 56, 10)
+	Label.box(stage, "Sub", "Personaliza los efectos visuales de la interfaz.", 40, 76, W - 80, 42, 21, 6, WHITE)
+
+	local function optionRow(name: string, y: number, title: string, description: string, action: string, enabled: boolean)
+		local row = H.rect(stage, name, 34, y, W - 68, 104, 14, 3, Color3.fromRGB(28, 12, 58))
+		H.ink(row, 3)
+		Label.box(row, "Title", title, 18, 12, 340, 32, 22, 5, WHITE, Enum.TextXAlignment.Left)
+		Label.box(row, "Description", description, 18, 47, 340, 46, 16, 5, WHITE, Enum.TextXAlignment.Left)
+		local button = H.button(row, "Toggle", 378, 20, 118, 64, 13, if enabled then M.COLOR.lime else M.COLOR.red, 6, { action = action, lip = 5 })
+		local value = H.text(button, "Value", if enabled then "SÍ" else "NO", 59, 31, 26, 8)
+		return button, value
+	end
+
+	local motionButton, motionValue = optionRow(
+		"ReducedMotion",
+		132,
+		"REDUCIR ANIMACIONES",
+		"Desactiva rebotes, giros y movimientos decorativos.",
+		"toggleMotion",
+		M.PREFERENCES.reducedMotion
+	)
+	local blurButton, blurValue = optionRow(
+		"Blur",
+		252,
+		"DESENFOQUE DE FONDO",
+		"Suaviza el fondo al abrir ventanas. Puedes desactivarlo.",
+		"toggleBlur",
+		M.PREFERENCES.blurEnabled
+	)
+	Label.box(stage, "SessionOnly", "Estos ajustes se aplican a esta sesión de juego.", 40, 386, W - 80, 36, 16, 5, WHITE)
+
+	local function paintToggle(button: TextButton, value: TextLabel, enabled: boolean)
+		value.Text = if enabled then "SÍ" else "NO"
+		button.BackgroundColor3 = if enabled then M.COLOR.lime[3] else M.COLOR.red[3]
+		local face = button:FindFirstChild("Face")
+		local gradient = if face then face:FindFirstChildOfClass("UIGradient") else nil
+		if gradient then
+			gradient.Color = ColorSequence.new(if enabled then M.COLOR.lime[1] else M.COLOR.red[1], if enabled then M.COLOR.lime[2] else M.COLOR.red[2])
+		end
+	end
+
+	M.live(gui, {
+		toggleMotion = function()
+			M.setReducedMotion(not M.PREFERENCES.reducedMotion)
+			paintToggle(motionButton, motionValue, M.PREFERENCES.reducedMotion)
+			paintToggle(blurButton, blurValue, M.PREFERENCES.blurEnabled)
+		end,
+		toggleBlur = function()
+			M.setBlurEnabled(not M.PREFERENCES.blurEnabled)
+			paintToggle(blurButton, blurValue, M.PREFERENCES.blurEnabled)
+		end,
+	})
+	return gui
+end
+
+local settingsGui = buildSettingsWindow()
+screens.FolkAjustes = settingsGui
 
 local left = M.hud(pg, {
 	name = "FolkHudLeft",
