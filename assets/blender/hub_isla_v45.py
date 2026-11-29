@@ -9291,8 +9291,9 @@ def v45_skypiea_island(seed):
     torus("V45_Skypiea_RosaVientos",23,1.3,(65,72,2.0),V45_SKY_BLUE,root,ns=56,nm=7)
     star("V45_Skypiea_RosaSello",15,1.0,(65,72,2.8),V45_SKY_GOLD,root)
     v45_sky_temple(root,145,116)
-    v13_stair_segment(root,"V45_Skypiea_EscalinataUpperYard",145,27,0,math.pi/2,
-                      steps=12,run=5.0,rise=2.5,width=30,
+    # Acceso en rampa desde el borde oeste de la meseta hasta el patio superior.
+    v13_stair_segment(root,"V45_Skypiea_EscalinataUpperYard",7,116,0,0,
+                      steps=12,run=10.2,rise=2.5,width=30,
                       stone=V45_CLOUD,rail=V45_SKY_GOLD)
     v45_sky_bell_tower(root,278,145)
     v45_sky_bridge(root,"V45_Skypiea_PuenteTemploCampanario",(207,147),(252,147),14,
