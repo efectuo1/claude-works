@@ -7686,6 +7686,49 @@ def alabasta_island(seed):
     return root
 
 
+# ======================================================================
+# v39 - Pasada visual de las seis islas de mision: torre-hito central
+# con cupula, banderas de color alrededor y paleta propia por isla.
+# Se envuelve cada builder sin tocar su geometria interna.
+# ======================================================================
+V39_LANDMARK = {
+    "Arabasta": ((236, 200, 130), (70, 140, 220), (224, 181, 93)),
+    "Skypiea": ((226, 238, 245), (120, 200, 240), (240, 200, 90)),
+    "Enies_Lobby": ((205, 205, 218), (180, 40, 50), (230, 190, 90)),
+    "Triller_Park": ((120, 95, 140), (95, 75, 120), (180, 240, 120)),
+    "Sabaody": ((150, 230, 170), (255, 120, 200), (255, 230, 120)),
+    "Marine_Ford": ((150, 160, 175), (40, 50, 70), (200, 200, 210)),
+}
+
+
+def v39_landmark(root, key, seed):
+    """Torre-hito central y anillo de banderas. Coordenadas locales de la isla."""
+    wall, dome, trim = V39_LANDMARK[key]
+    v11_dome_tower(root, f"V39_{key}_Hito", 0.0, 0.0, radius=14.0, height=110.0,
+                   wall=wall, dome=dome, trim=trim)
+    rng = random.Random(seed + 3901)
+    for i in range(8):
+        a = i * math.pi / 4 + rng.uniform(-0.08, 0.08)
+        x, y = math.cos(a) * 62.0, math.sin(a) * 62.0
+        banner(root, x, y, dome if i % 2 else trim, h=28.0, w=5.0, yaw=a)
+
+
+def _v39_with_landmark(builder, key):
+    def wrapped(seed):
+        root = builder(seed)
+        v39_landmark(root, key, seed)
+        return root
+    return wrapped
+
+
+alabasta_island = _v39_with_landmark(alabasta_island, "Arabasta")
+altonube_island = _v39_with_landmark(altonube_island, "Skypiea")
+astilleros_brava_island = _v39_with_landmark(astilleros_brava_island, "Enies_Lobby")
+bosque_espectral_island = _v39_with_landmark(bosque_espectral_island, "Triller_Park")
+arrecife_lunar_island = _v39_with_landmark(arrecife_lunar_island, "Sabaody")
+v17_bastion_island = _v39_with_landmark(v17_bastion_island, "Marine_Ford")
+
+
 MISSIONS=(
     _v17_mission_spec(0,"Isla_Arabasta","Arabasta",alabasta_island,
                      (218,172,105),(229,205,158),(92,63,43)),
@@ -7706,7 +7749,7 @@ MISSIONS=(
 # HUB ISLA v37 (renombrado de misiones) - toldilla, cabina y rueda de popa alineadas
 # ======================================================================
 
-VERSION = "v38"
+VERSION = "v39"
 
 if __name__ == "__main__":
     main()
