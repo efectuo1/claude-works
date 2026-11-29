@@ -15,6 +15,7 @@ local Progression = require(ReplicatedStorage.Shared.Util.Progression)
 local Rewards = require(ReplicatedStorage.Shared.Util.Rewards)
 local Shop = require(ReplicatedStorage.Shared.Definitions.Shop)
 local Potions = require(ReplicatedStorage.Shared.Definitions.Potions)
+local Abilities = require(ReplicatedStorage.Shared.Definitions.Abilities)
 local MarketplaceService = game:GetService("MarketplaceService")
 -- Si el módulo de imágenes no está, el HUD sigue funcionando con sus iconos de respaldo.
 local okAssets, UiAssets = pcall(function()
@@ -459,7 +460,97 @@ end
 screens.FolkMochila.Enabled = false
 addSection("FolkMejoras", "Mejoras", "Las mejoras de frutas y jutsus llegarán en una próxima parte.\nMientras tanto, sube de rango para desbloquear más ganancias.")
 addSection("FolkIndice", "Índice", "Tienda: cambia oro y gemas, y mira los pases.\nRango: sube de nivel para multiplicar tus ganancias.\nModos: oleadas en la arena.\nAjustes y frutas: pronto.")
-addSection("FolkFrutas", "Frutas y jutsus", "Por ahora combates con las habilidades 1 a 4, o con los botones de abajo.\nLas frutas se añadirán más adelante.")
+
+-- Catálogo real de habilidades: consume las mismas definiciones y el mismo orden que CombatClient.
+local function buildAbilitiesWindow(): ScreenGui
+	local W, HEIGHT = 760, 600
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "FolkFrutas"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 40
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.Enabled = false
+	gui:SetAttribute("FolkStud", "abilities")
+	gui:SetAttribute("NeedW", W + 64)
+	gui:SetAttribute("NeedH", HEIGHT + 90)
+	gui.Parent = pg
+
+	local root = H.new("Frame", { Name = "Root", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, HEIGHT) }, gui)
+	H.new("UIScale", { Name = "Fit" }, root)
+	local stage = H.new("Frame", { Name = "Stage", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, root)
+	H.new("UIScale", { Name = "Pop" }, stage)
+
+	H.shadow(stage, "Sombra", 0, 6, W, HEIGHT, 16, 1)
+	local window = H.rect(stage, "Window", 0, 0, W, HEIGHT, 16, 2)
+	H.grad(window, M.COLOR.orange[1], M.COLOR.orange[3])
+	H.ink(window, 4)
+	H.studs(window, Vector2.new(50, 46), 0.82, 14, 2)
+	H.text(stage, "Title", "FRUTAS Y HABILIDADES", W / 2, 42, 42, 7)
+	local close = H.button(stage, "Close", W - 42, -24, 66, 70, 12, M.COLOR.red, 9, { plain = true, action = "close" })
+	H.text(close, "X", "X", 33, 32, 56, 10)
+	local levelLine = H.text(stage, "LevelLine", "", W / 2, 91, 22, 6, WHITE)
+	Label.box(stage, "Controls", "Usa las teclas 1–4 o despliega HABILIDADES en la pantalla para usar los botones táctiles.", 44, 108, W - 88, 42, 18, 6, WHITE)
+
+	local ordered = {}
+	for _, ability in Abilities do
+		table.insert(ordered, ability)
+	end
+	table.sort(ordered, function(a, b)
+		if a.requiredLevel ~= b.requiredLevel then
+			return a.requiredLevel < b.requiredLevel
+		end
+		return a.id < b.id
+	end)
+
+	local stateLabels: { TextLabel } = {}
+	for index, ability in ordered do
+		local col = (index - 1) % 2
+		local row = math.floor((index - 1) / 2)
+		local x = 28 + col * 360
+		local y = 164 + row * 184
+		local palette = if ability.rarity == "Epic" then M.COLOR.pink elseif ability.rarity == "Rare" then M.COLOR.blue else M.COLOR.lime
+		local card = H.rect(stage, "Ability_" .. ability.id, x, y, 344, 168, 14, 3, Color3.fromRGB(28, 12, 58))
+		H.ink(card, 3)
+		local key = H.rect(card, "Key", 14, 14, 48, 48, 24, 5, palette[1])
+		H.grad(key, palette[1], palette[2])
+		H.ink(key, 3)
+		H.text(key, "Number", tostring(index), 24, 24, 28, 7)
+		Label.box(card, "Name", ability.displayName, 72, 12, 254, 38, 24, 6, WHITE, Enum.TextXAlignment.Left)
+		local status = Label.box(card, "State", "", 72, 54, 254, 24, 18, 6, WHITE, Enum.TextXAlignment.Left)
+		table.insert(stateLabels, status)
+
+		local typeLine = if ability.kind == "area"
+			then "ÁREA · RADIO " .. tostring(ability.radius)
+			elseif ability.kind == "multi"
+			then "COMBO · " .. tostring(ability.hits) .. " GOLPES"
+			else "OBJETIVO · ALCANCE " .. tostring(ability.range)
+		local stats = "DAÑO " .. tostring(ability.damage) .. " · " .. typeLine
+			.. "\nRECARGA " .. tostring(ability.cooldown) .. "s · " .. string.upper(ability.rarity)
+		Label.box(card, "Stats", stats, 14, 92, 316, 62, 17, 6, WHITE, Enum.TextXAlignment.Left)
+	end
+
+	Label.box(stage, "FruitNotice", "El equipamiento y las habilidades propias de cada fruta aún no están activos. Este catálogo muestra las cuatro habilidades que ya funcionan.", 38, 542, W - 76, 42, 16, 5, WHITE)
+
+	local function refreshAbilities()
+		local level = math.max(1, math.floor(attributeNumber("Level")))
+		local unlockedCount = 0
+		for index, ability in ordered do
+			local unlocked = level >= ability.requiredLevel
+			if unlocked then unlockedCount += 1 end
+			stateLabels[index].Text = if unlocked then "DESBLOQUEADA" else "BLOQUEADA · NIVEL " .. tostring(ability.requiredLevel)
+			stateLabels[index].TextColor3 = if unlocked then M.COLOR.lime[1] else M.COLOR.red[1]
+		end
+		levelLine.Text = string.format("TU NIVEL: %d  ·  HABILIDADES DESBLOQUEADAS: %d/%d", level, unlockedCount, #ordered)
+	end
+
+	M.live(gui, {})
+	refreshAbilities()
+	player:GetAttributeChangedSignal("Level"):Connect(refreshAbilities)
+	return gui
+end
+
+screens.FolkFrutas = buildAbilitiesWindow()
 addSection("FolkInicio", "Inicio", "Bienvenido. Mata zombis para ganar oro y gemas.\nEntra al portal de oleadas cuando quieras un reto.\nAbre la tienda para cambiar oro por gemas.")
 
 -- Ajustes funcionales de accesibilidad local: no simulan opciones de audio que aún no existen.
