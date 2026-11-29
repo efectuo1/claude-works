@@ -32,3 +32,6 @@ Se reemplazó el aviso por un lanzador a las ventanas reales registradas: INICIO
 - Revisión estática: constructores, referencias de datos, orden de habilidades, handlers y destinos comprobados en GitHub.
 - La rama se basa en la `main` que contiene V39 y mantiene los cambios de UI aislados.
 - No se ha ejecutado Roblox Studio en esta sesión. El resultado visual, las interacciones táctiles y las resoluciones reales deben validarse dentro de Studio antes de considerar terminada la UI.
+
+## Ajuste adicional de viewport
+La capa de estadísticas del HUD ya no impone un mínimo de escala que pueda superar la altura de pantallas bajas en horizontal. El tamaño de las tarjetas centrales se calcula a partir del corredor libre entre los raíles, con un límite para evitar desbordamiento.
