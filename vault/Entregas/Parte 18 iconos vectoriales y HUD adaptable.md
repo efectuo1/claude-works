@@ -19,7 +19,7 @@ No se recibió el ZIP de FOLK Icon Pack. Para no bloquear el HUD, se añadieron 
 
 ## Validación
 - Revisión estática de nombres de iconos, llamadas al renderer, exportación de helper y uso desde el HUD: correcta.
-- La rama se basa en la `main` que ya incluye V37 y está cuatro commits por delante.
+- La rama se basa en la `main` que ya incluye V37; los cambios permanecen aislados y `main` no se ha modificado.
 - No se ejecutó Roblox Studio ni se hizo una captura real; las pruebas visuales, de capas, de toque y de safe areas siguen pendientes.
 
 ## Límites
