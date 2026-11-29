@@ -10,6 +10,7 @@ print("[FolkHud] iniciando")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local GuiService = game:GetService("GuiService")
 local Progression = require(ReplicatedStorage.Shared.Util.Progression)
 local Rewards = require(ReplicatedStorage.Shared.Util.Rewards)
 local Shop = require(ReplicatedStorage.Shared.Definitions.Shop)
@@ -778,8 +779,12 @@ task.spawn(function()
 			if not shown then
 				shown = true
 				boostCard.Visible = true
-				boostPop.Scale = 0.6
-				TweenService:Create(boostPop, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+				if M.PREFERENCES.reducedMotion or GuiService.ReducedMotionEnabled then
+					boostPop.Scale = 1
+				else
+					boostPop.Scale = 0.6
+					TweenService:Create(boostPop, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+				end
 			end
 		else
 			peak = 0
@@ -806,29 +811,35 @@ local function floatText(x: number, y: number, value: string, color: Color3)
 	local l = design:FindFirstChild(name)
 	if l ~= nil and l:IsA("TextLabel") then
 		-- Entra con un pequeño rebote de escala y luego sube y se desvanece.
-		local pop = Instance.new("UIScale")
-		pop.Scale = 0.5
-		pop.Parent = l
-		TweenService:Create(pop, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-		TweenService:Create(l, TweenInfo.new(1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			Position = UDim2.fromOffset(x, y - 60),
-			TextTransparency = 1,
-			TextStrokeTransparency = 1,
-		}):Play()
-		-- El texto grande trae una sombra hermana ("<nombre>Drop") que también hay que quitar; si no, queda pegada.
 		local drop = design:FindFirstChild(name .. "Drop")
-		if drop ~= nil and drop:IsA("TextLabel") then
-			TweenService:Create(drop, TweenInfo.new(1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				Position = UDim2.fromOffset(x, y - 56),
+		if M.PREFERENCES.reducedMotion or GuiService.ReducedMotionEnabled then
+			-- Keep gain text still; remove it after the same short reading window without movement.
+			pop.Scale = 1
+			task.delay(1.3, function()
+				if l.Parent ~= nil then l:Destroy() end
+				if drop ~= nil and drop.Parent ~= nil then drop:Destroy() end
+			end)
+		else
+			pop.Scale = 0.5
+			pop.Parent = l
+			TweenService:Create(pop, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+			TweenService:Create(l, TweenInfo.new(1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Position = UDim2.fromOffset(x, y - 60),
 				TextTransparency = 1,
+				TextStrokeTransparency = 1,
 			}):Play()
-		end
-		task.delay(1.3, function()
-			l:Destroy()
-			if drop ~= nil then
-				drop:Destroy()
+			-- El texto grande trae una sombra hermana ("<nombre>Drop") que también hay que quitar.
+			if drop ~= nil and drop:IsA("TextLabel") then
+				TweenService:Create(drop, TweenInfo.new(1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+					Position = UDim2.fromOffset(x, y - 56),
+					TextTransparency = 1,
+				}):Play()
 			end
-		end)
+			task.delay(1.3, function()
+				if l.Parent ~= nil then l:Destroy() end
+				if drop ~= nil and drop.Parent ~= nil then drop:Destroy() end
+			end)
+		end
 	end
 end
 
@@ -859,7 +870,12 @@ local function refreshProgress()
 
 	setLabel(levelCircle, "Label", tostring(level))
 	setText(xpCard, "Xp", `{math.floor(xp - floorXp)} / {span} XP`)
-	TweenService:Create(xpFill, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.fromOffset(math.floor(fraction * 218), 22) }):Play()
+	local targetSize = UDim2.fromOffset(math.floor(fraction * 218), 22)
+	if M.PREFERENCES.reducedMotion or GuiService.ReducedMotionEnabled then
+		xpFill.Size = targetSize
+	else
+		TweenService:Create(xpFill, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = targetSize }):Play()
+	end
 end
 
 local function refreshStats()
