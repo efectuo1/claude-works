@@ -612,9 +612,14 @@ H.text(boostCard, "Sub", "Poción de XP", 84, 82, 20, 5, nil, "left")
 local boostQueue = H.text(boostCard, "Cola", "", 312, 82, 20, 5, nil, "right")
 
 local function applyResponsiveLayout()
-	local compact = designWidth < 1500
+	local camera = workspace.CurrentCamera
+	local viewportWidth = if camera then camera.ViewportSize.X else designWidth * fit.Scale
+	local railScale = if camera then math.clamp(camera.ViewportSize.Y / 1080, 0.6, 1) else fit.Scale
+	local railHalfWidth = 22 + 112 * railScale / math.max(fit.Scale, 0.01)
+	local safeCardWidth = designWidth - 2 * railHalfWidth - 16
+	local compact = viewportWidth < 1100 or designWidth < 1500
 	compactHud = compact
-	hudCardScale = if compact then math.clamp((designWidth - 282) / 330, 0.55, 1) else 1
+	hudCardScale = if compact then math.clamp(safeCardWidth / 330, 0.4, 1) else 1
 	xpFit.Scale = hudCardScale
 	walletFit.Scale = hudCardScale
 	statsFit.Scale = hudCardScale
