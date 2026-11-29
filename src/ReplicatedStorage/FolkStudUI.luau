@@ -921,14 +921,21 @@ function M.live(gui, on)
 				if M.PREFERENCES.reducedMotion or GuiService.ReducedMotionEnabled then return end
 				to(1.06); tilt(8)
 			end)
-			b.MouseLeave:Connect(function() to(1); tilt(0) end)
+			b.MouseLeave:Connect(function()
+				if M.PREFERENCES.reducedMotion or GuiService.ReducedMotionEnabled then
+					pop.Scale = 1
+					if icon then icon.Rotation = base end
+				else
+					to(1); tilt(0)
+				end
+			end)
 			b.MouseButton1Down:Connect(function()
 				if not M.PREFERENCES.reducedMotion and not GuiService.ReducedMotionEnabled then to(0.94, QUICK) end
 			end)
 			b.MouseButton1Up:Connect(function()
 				if M.PREFERENCES.reducedMotion or GuiService.ReducedMotionEnabled then
-					to(1)
-					tilt(0)
+					pop.Scale = 1
+					if icon then icon.Rotation = base end
 				else
 					to(1.06)
 				end
