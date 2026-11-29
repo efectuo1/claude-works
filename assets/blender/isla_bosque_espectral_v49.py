@@ -761,7 +761,7 @@ def mejorar_bosque_espectral_v49(b):
     d.beam((-7,13,G+Z2),( -7,13,G+Z2+12),0.9,"hueso")
     d.beam((7,13,G+Z2),(7,13,G+Z2+12),0.9,"hueso")
     d.beam((-7,13,G+Z2+12),(7,13,G+Z2+12),0.9,"hueso")
-    d.annulus(2.0,2.7,G+Z2+9.6,0.2,"amatista",24)
+    d.annulus(2.0,2.7,G+Z2+9.6,0.2,"amatista",24,loc=(0,13))
 
     # Cripta de proa: arco de hueso, colmillos y puerta rúnica dentro de la calavera.
     d.beam((-11,67,Z2+1),(0,74,Z2+15),1.3,"hueso")
