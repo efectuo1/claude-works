@@ -870,6 +870,12 @@ function M.show(gui, on)
 end
 function M.setReducedMotion(enabled)
 	M.PREFERENCES.reducedMotion = enabled == true
+	if M.PREFERENCES.reducedMotion then
+		local blur = Lighting:FindFirstChild("FolkStudBlur")
+		if blur and blur:IsA("BlurEffect") then
+			blur.Size = 0
+		end
+	end
 end
 function M.setBlurEnabled(enabled)
 	M.PREFERENCES.blurEnabled = enabled == true
@@ -956,13 +962,27 @@ function M.live(gui, on)
 		select(tabs[1]:GetAttribute("Jump"))
 	end
 	-- the camera's size is near zero for a moment at Play start, so this reruns on every change and only ever touches Fit
+	local cameraConnection
 	local function fit()
-		local v = workspace.CurrentCamera.ViewportSize
+		local camera = workspace.CurrentCamera
+		if camera == nil then return end
+		local v = camera.ViewportSize
 		local ref = gui:GetAttribute("FitHeight")
-		root.Fit.Scale = ref and math.clamp(v.Y / ref, 0.6, 1) or math.min(1, v.Y / gui:GetAttribute("NeedH"), (v.X - 16) / gui:GetAttribute("NeedW"))
+		root.Fit.Scale = ref and math.clamp(v.Y / ref, 0.6, 1) or math.min(1, v.Y / gui:GetAttribute("NeedH"), math.max(0.4, (v.X - 16) / gui:GetAttribute("NeedW")))
 	end
-	fit()
-	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+	local function bindCamera()
+		if cameraConnection then
+			cameraConnection:Disconnect()
+			cameraConnection = nil
+		end
+		local camera = workspace.CurrentCamera
+		if camera ~= nil then
+			fit()
+			cameraConnection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+		end
+	end
+	bindCamera()
+	workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(bindCamera)
 	-- idle life: everything is found by attribute, and it only runs while this screen is open
 	local spin, float, wiggle, beat, glint, turn, slide = {}, {}, {}, {}, {}, {}, {}
 	for _, o in ipairs(gui:GetDescendants()) do
