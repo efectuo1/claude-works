@@ -519,7 +519,7 @@ local function buildImprovementsWindow(): ScreenGui
 		currentStatsLabel.Text = string.format("SUERTE +%d%%  ·  ORO x%s  ·  GEMAS x%s", math.floor(rank.luck * 100), tostring(rank.goldMult), tostring(rank.gemMult))
 		if next ~= nil then
 			nextRankLabel.Text = string.upper(next.name)
-			nextCostLabel.Text = string.format("REQUISITOS\\nNivel %d  ·  %s oro  ·  %s gemas", next.minLevel, compact(next.cost.gold), compact(next.cost.gems))
+			nextCostLabel.Text = string.format("REQUISITOS\nNivel %d  ·  %s oro  ·  %s gemas", next.minLevel, compact(next.cost.gold), compact(next.cost.gems))
 		else
 			nextRankLabel.Text = "RANGO MÁXIMO"
 			nextCostLabel.Text = "Ya has desbloqueado todos los rangos disponibles."
@@ -630,10 +630,11 @@ local function buildAbilitiesWindow(): ScreenGui
 		local typeLine = if ability.kind == "area"
 			then "ÁREA · RADIO " .. tostring(ability.radius)
 			elseif ability.kind == "multi"
-			then "COMBO · " .. tostring(ability.hits) .. " GOLPES"
+			then "COMBO · " .. tostring(ability.hits) .. " GOLPES · ALCANCE " .. tostring(ability.range)
 			else "OBJETIVO · ALCANCE " .. tostring(ability.range)
+		local rarityLabel = if ability.rarity == "Common" then "COMÚN" elseif ability.rarity == "Rare" then "RARO" elseif ability.rarity == "Epic" then "ÉPICO" else string.upper(ability.rarity)
 		local stats = "DAÑO " .. tostring(ability.damage) .. " · " .. typeLine
-			.. "\nRECARGA " .. tostring(ability.cooldown) .. "s · " .. string.upper(ability.rarity)
+			.. "\nRECARGA " .. tostring(ability.cooldown) .. "s · " .. rarityLabel
 		Label.box(card, "Stats", stats, 14, 92, 316, 62, 17, 6, WHITE, Enum.TextXAlignment.Left)
 	end
 
