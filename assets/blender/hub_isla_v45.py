@@ -9295,6 +9295,10 @@ def v45_skypiea_island(seed):
                       steps=12,run=5.0,rise=2.5,width=30,
                       stone=V45_CLOUD,rail=V45_SKY_GOLD)
     v45_sky_bell_tower(root,278,145)
+    v45_sky_bridge(root,"V45_Skypiea_PuenteTemploCampanario",(207,147),(252,147),14,
+                   V45_CLOUD_SHADE,V45_SKY_GOLD,rise=7.0)
+    v45_sky_bridge(root,"V45_Skypiea_PuenteShandoraUpper",(-54,174),(80,139),12,
+                   V45_CLOUD_SHADE,V45_SKY_BLUE,rise=15.0)
     v15_route(root,"V45_Skypiea_PaseoSuperior",
               [(82,116),(122,116),(174,120),(218,130),(253,142)],14,
               V45_CLOUD_SHADE,V45_CLOUD,markers=V45_SKY_GOLD)
@@ -9382,9 +9386,10 @@ def v45_sabaody_grove(root, name, x, y, height, crown, seed):
         px,py=x+math.cos(a)*22,y+math.sin(a)*22
         cyl(f"{name}_Baranda{k}",0.45,3.7,(px,py,z+3.4),V45_REEF_LIGHT,root,verts=8)
     torus(f"{name}_BarandaSuperior",22,0.5,(x,y,z+5.1),V45_REEF_LIGHT,root,ns=36,nm=5)
+    canopy = sgroup(root, f"{name}_EdificiosCopa", (0, 0, z + 3.2))
     for k in range(4):
         a=2*math.pi*k/4
-        v45_house(root,f"{name}_Casa{k}",x+math.cos(a)*13,y+math.sin(a)*13,a+math.pi/2,
+        v45_house(canopy,f"{name}_Casa{k}",x+math.cos(a)*13,y+math.sin(a)*13,a+math.pi/2,
                   11,9,8,V45_CLOUD,V45_CORAL,V45_REEF_LIGHT,dome=V45_CORAL)
     return g
 
@@ -9672,7 +9677,7 @@ def v45_marineford_island(seed):
     ship2(root,-190,263,math.pi/2,s=1.75)
     for tag,x,y,rgb,z in (("V45_Marineford_Bahia",-260,0,V45_SKY_BLUE,1.0),
                           ("V45_Marineford_Oris",84,0,V45_RED,11.5),
-                          ("V45_Marineford_HQ",287,15,V45_MARINE,171.0),
+                          ("V45_Marineford_HQ",287,15,V45_MARINE,80.0),
                           ("V45_Marineford_Astillero",-190,263,V45_GOLD,1.2)):
         v10_spawn_zone(root,tag,x,y,rgb,z=z,n=4,r=18,rng=rng)
     v13_boss_arena(root,"V45_Marineford_ArenaOris",84,0,34,11.2,
@@ -9681,7 +9686,7 @@ def v45_marineford_island(seed):
     empty_at(root,"Entrada_Marineford_Bahia",-380,0,1.0)
     empty_at(root,"Entrada_Marineford_Oris", -108,0,1.0)
     empty_at(root,"Jefe_Marineford_Oris",84,0,14.0)
-    empty_at(root,"Jefe_Marineford_HQ",287,15,171.0)
+    empty_at(root,"Jefe_Marineford_HQ",287,15,80.0)
     return root
 
 
