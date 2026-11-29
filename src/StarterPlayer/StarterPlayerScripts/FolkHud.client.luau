@@ -801,7 +801,8 @@ local function refit()
 	local camera = workspace.CurrentCamera
 	if camera ~= nil then
 		local vp = camera.ViewportSize
-		local scale = math.clamp(vp.Y / 1080, 0.5, 1)
+		-- Fit even short landscape screens; a 0.5 floor made the 1080-unit layer taller than a 390px viewport.
+		local scale = math.clamp(vp.Y / 1080, 0.3, 1)
 		fit.Scale = scale
 		designWidth = vp.X / scale
 		design.Size = UDim2.fromOffset(designWidth, 1080)
@@ -911,10 +912,11 @@ local function applyResponsiveLayout()
 	local viewportWidth = if camera then camera.ViewportSize.X else designWidth * fit.Scale
 	local railScale = if camera then math.clamp(camera.ViewportSize.Y / 1080, 0.6, 1) else fit.Scale
 	local railHalfWidth = 22 + 112 * railScale / math.max(fit.Scale, 0.01)
-	local safeCardWidth = designWidth - 2 * railHalfWidth - 16
+	local safeCardWidth = math.max(0, designWidth - 2 * railHalfWidth - 16)
 	local compact = viewportWidth < 1100 or designWidth < 1500
 	compactHud = compact
-	hudCardScale = if compact then math.clamp(safeCardWidth / 330, 0.4, 1) else 1
+	-- Use the available corridor width; short landscape screens can grow cards without overflowing the rails.
+	hudCardScale = if compact then math.clamp(safeCardWidth / 330, 0.4, 1.6) else 1
 	xpFit.Scale = hudCardScale
 	walletFit.Scale = hudCardScale
 	statsFit.Scale = hudCardScale
