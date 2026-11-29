@@ -1220,8 +1220,9 @@ def preview_view():
                             pass
                     region = space.region_3d
                     region.view_location = (0, 0, 0)
-                    region.view_distance = 1700.0
-                    region.view_rotation = Vector((-1.0, 1.3, -0.9)).to_track_quat("-Z", "Y")
+                    region.view_distance = 3400.0
+                    # Vista casi cenital: evita que la perspectiva oculte unas islas detras de otras.
+                    region.view_rotation = Vector((0.18, -0.24, -1.0)).to_track_quat("-Z", "Y")
     except Exception as error:
         print(f"[hub_isla] no pude ajustar la vista: {error}")
 
@@ -4255,7 +4256,8 @@ R_ISLE = MISSION_REAL_R
 
 V17_INTERISLAND_BRIDGES = False
 V17_COAST_ENVELOPE = 460.0
-V17_COAST_GAP = 200.0
+# Separacion real entre los bordes de las islas: mas amplia para los mapas V45.
+V17_COAST_GAP = 520.0
 V17_RING_RADIUS = 2.0 * V17_COAST_ENVELOPE + V17_COAST_GAP
 V17_START_ANGLE = -math.pi / 2.0
 V17_ISLAND_COUNT = 6
@@ -9685,7 +9687,14 @@ def v45_marineford_island(seed):
     for i,(x,y) in enumerate(((-80,320),(70,337),(230,305),(-80,-320),(70,-337),(230,-305))):
         lighthouse(root,x,y,V45_MARINE)
         banner(root,x+16,y,V45_RED,h=25,w=6,trim=V45_GOLD,yaw=math.pi/2)
-    for i,(x,y,yaw) in enumerate(((-180,220),(-180,-220),(22,275),(22,-275),(338,222),(338,-222))):
+    for i,(x,y,yaw) in enumerate((
+        (-180, 220, math.atan2(220, -180)),
+        (-180, -220, math.atan2(-220, -180)),
+        (22, 275, math.atan2(275, 22)),
+        (22, -275, math.atan2(-275, 22)),
+        (338, 222, math.atan2(222, 338)),
+        (338, -222, math.atan2(-222, 338)),
+    )):
         cannon2(root,x,y,yaw,s=1.8)
         cannon2(root,x+8,y+8,yaw,s=1.45)
     # Astillero septentrional y patio de flota.
