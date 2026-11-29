@@ -458,7 +458,114 @@ if remotes ~= nil then
 	screens.FolkPremios = RewardsWindow.build(pg, { remotes = remotes :: Folder, notice = showNotice })
 end
 screens.FolkMochila.Enabled = false
-addSection("FolkMejoras", "Mejoras", "Las mejoras de frutas y jutsus llegarán en una próxima parte.\nMientras tanto, sube de rango para desbloquear más ganancias.")
+
+-- Panel de mejoras: solo muestra datos reales del sistema de rangos y pociones ya existente.
+local function buildImprovementsWindow(): ScreenGui
+	local W, HEIGHT = 820, 600
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "FolkMejoras"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 40
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.Enabled = false
+	gui:SetAttribute("FolkStud", "upgrades")
+	gui:SetAttribute("NeedW", W + 64)
+	gui:SetAttribute("NeedH", HEIGHT + 90)
+	gui.Parent = pg
+
+	local root = H.new("Frame", { Name = "Root", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, HEIGHT) }, gui)
+	H.new("UIScale", { Name = "Fit" }, root)
+	local stage = H.new("Frame", { Name = "Stage", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, root)
+	H.new("UIScale", { Name = "Pop" }, stage)
+
+	H.shadow(stage, "Sombra", 0, 6, W, HEIGHT, 16, 1)
+	local window = H.rect(stage, "Window", 0, 0, W, HEIGHT, 16, 2)
+	H.grad(window, M.COLOR.lime[1], M.COLOR.green[3])
+	H.ink(window, 4)
+	H.studs(window, Vector2.new(50, 46), 0.82, 14, 2)
+	H.text(stage, "Title", "MEJORAS", W / 2, 42, 48, 7)
+	local close = H.button(stage, "Close", W - 42, -24, 66, 70, 12, M.COLOR.red, 9, { plain = true, action = "close" })
+	H.text(close, "X", "X", 33, 32, 56, 10)
+	Label.box(stage, "Sub", "Consulta tus bonificaciones y el potenciador de experiencia activo.", 44, 80, W - 88, 42, 20, 6, WHITE)
+
+	local currentCard = H.rect(stage, "CurrentRank", 28, 140, 360, 190, 14, 3, Color3.fromRGB(28, 12, 58))
+	H.ink(currentCard, 3)
+	H.text(currentCard, "Heading", "RANGO ACTUAL", 180, 28, 23, 6, M.COLOR.amber[1])
+	local currentRankLabel = H.text(currentCard, "Rank", "", 180, 76, 36, 6, WHITE)
+	local currentStatsLabel = Label.box(currentCard, "Stats", "", 18, 116, 324, 58, 18, 6, WHITE)
+
+	local nextCard = H.rect(stage, "NextRank", 432, 140, 360, 190, 14, 3, Color3.fromRGB(28, 12, 58))
+	H.ink(nextCard, 3)
+	H.text(nextCard, "Heading", "SIGUIENTE RANGO", 180, 28, 23, 6, M.COLOR.lime[1])
+	local nextRankLabel = H.text(nextCard, "Rank", "", 180, 76, 34, 6, WHITE)
+	local nextCostLabel = Label.box(nextCard, "Cost", "", 18, 116, 324, 58, 18, 6, WHITE)
+
+	local boostCard = H.rect(stage, "Boost", 28, 350, 764, 104, 14, 3, Color3.fromRGB(28, 12, 58))
+	H.ink(boostCard, 3)
+	H.text(boostCard, "Heading", "POTENCIADOR DE XP", 382, 24, 22, 6, M.COLOR.gold[1])
+	local boostValue = H.text(boostCard, "Value", "SIN POTENCIADOR ACTIVO", 382, 58, 28, 6, WHITE)
+	local boostDetails = Label.box(boostCard, "Details", "Puedes conseguir pociones de experiencia en la tienda.", 16, 76, 732, 24, 15, 6, WHITE)
+
+	local ranksButton = H.button(stage, "ViewRanks", 100, 486, 270, 62, 15, M.COLOR.purple, 6, { action = "openRanks", lip = 5 })
+	H.text(ranksButton, "Label", "VER RANGOS", 135, 31, 26, 8)
+	local shopButton = H.button(stage, "OpenShop", 450, 486, 270, 62, 15, M.COLOR.lime, 6, { action = "openShop", lip = 5 })
+	H.text(shopButton, "Label", "ABRIR TIENDA", 135, 31, 26, 8)
+
+	local function refreshRankCards()
+		local rank = currentRank()
+		local next = Rewards.nextRank(rank.id)
+		currentRankLabel.Text = string.upper(rank.name)
+		currentStatsLabel.Text = string.format("SUERTE +%d%%  ·  ORO x%s  ·  GEMAS x%s", math.floor(rank.luck * 100), tostring(rank.goldMult), tostring(rank.gemMult))
+		if next ~= nil then
+			nextRankLabel.Text = string.upper(next.name)
+			nextCostLabel.Text = string.format("REQUISITOS\\nNivel %d  ·  %s oro  ·  %s gemas", next.minLevel, compact(next.cost.gold), compact(next.cost.gems))
+		else
+			nextRankLabel.Text = "RANGO MÁXIMO"
+			nextCostLabel.Text = "Ya has desbloqueado todos los rangos disponibles."
+		end
+	end
+
+	local function refreshBoost()
+		local mult = attributeNumber("XpBoostMult")
+		local left = attributeNumber("XpBoostEnd") - workspace:GetServerTimeNow()
+		local queued = attributeNumber("XpBoostQueue")
+		if mult > 1 and left > 0 then
+			boostValue.Text = string.format("XP x%s  ·  %d:%02d", tostring(mult), math.floor(left / 60), math.floor(left % 60))
+			boostDetails.Text = if queued > 0 then string.format("%d poción(es) más en cola.", queued) else "El potenciador está activo."
+		else
+			boostValue.Text = "SIN POTENCIADOR ACTIVO"
+			boostDetails.Text = "Puedes conseguir pociones de experiencia en la tienda."
+		end
+	end
+
+	M.live(gui, {
+		openRanks = function()
+			M.show(gui, false)
+			M.show(rankGui, true)
+		end,
+		openShop = function()
+			M.show(gui, false)
+			M.show(shopGui, true)
+		end,
+	})
+	refreshRankCards()
+	refreshBoost()
+	player:GetAttributeChangedSignal("Level"):Connect(refreshRankCards)
+	player:GetAttributeChangedSignal("Rank"):Connect(refreshRankCards)
+	player:GetAttributeChangedSignal("XpBoostMult"):Connect(refreshBoost)
+	player:GetAttributeChangedSignal("XpBoostEnd"):Connect(refreshBoost)
+	player:GetAttributeChangedSignal("XpBoostQueue"):Connect(refreshBoost)
+	task.spawn(function()
+		while gui.Parent ~= nil do
+			if gui.Enabled then refreshBoost() end
+			task.wait(1)
+		end
+	end)
+	return gui
+end
+
+screens.FolkMejoras = buildImprovementsWindow()
 addSection("FolkIndice", "Índice", "Tienda: cambia oro y gemas, y mira los pases.\nRango: sube de nivel para multiplicar tus ganancias.\nModos: oleadas en la arena.\nAjustes y frutas: pronto.")
 
 -- Catálogo real de habilidades: consume las mismas definiciones y el mismo orden que CombatClient.
