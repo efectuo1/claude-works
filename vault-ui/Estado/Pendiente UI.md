@@ -5,8 +5,9 @@ actualizado: 2026-11-29
 # Pendiente UI
 
 ## Implementado (pendiente de validación en Studio)
-- Iconos vectoriales propios para mejoras, índice, mochila, frutas, modos, inicio y ajustes; monedas y gemas tienen respaldo vectorial.
+- Iconos vectoriales propios para mejoras, índice, mochila, frutas, modos, inicio y ajustes; ahora Oleadas y Jefes también tienen emblemas vectoriales distintos; monedas y gemas tienen respaldo vectorial.
 - Distribución adaptable del progreso, monedas, estadísticas y poción activa entre escritorio y pantallas estrechas.
+- MODOS distingue Oleadas y Jefes con tarjetas específicas, botones de entrada y lista de jefes desde el servidor.
 - MEJORAS muestra los multiplicadores del rango actual, requisitos del siguiente rango y estado del potenciador de XP, con accesos a RANGO y TIENDA.
 - FRUTAS Y HABILIDADES muestra las cuatro habilidades existentes, su tecla 1–4, daño, alcance, recarga y desbloqueo por nivel. No simula el equipamiento de frutas, que sigue pendiente.
 - ÍNDICE funciona como lanzador de las ventanas existentes.
@@ -19,7 +20,7 @@ actualizado: 2026-11-29
 
 ## Mejora adicional de Modalidades
 - Modalidades rediseñadas con emblemas vectoriales propios para Oleadas y Jefes; el selector se cierra al solicitar la entrada y actualiza la lista de jefes únicamente mientras está abierto.
-La consulta a BossList se agrupa para evitar llamadas simultáneas; los requisitos de nivel y el estado bloqueado se presentan desde la respuesta del servidor.
+- La consulta a BossList se agrupa para evitar llamadas simultáneas; los requisitos de nivel y el estado bloqueado se presentan desde la respuesta del servidor.
 
 ## Pendiente
 - Ejecutar en Roblox Studio las pruebas visuales, funcionales y táctiles en móvil vertical/horizontal, tableta y escritorio.
@@ -29,4 +30,4 @@ La consulta a BossList se agrupa para evitar llamadas simultáneas; los requisit
 - Cargar los IDs de imagen de Creator Hub en UiAssets si se reciben recursos gráficos adecuados; los iconos vectoriales ya funcionan sin ellos.
 
 ## Restricción de entrega
-Los cambios están en la rama ui/folk-icon-system-v3. No se han ejecutado dentro de Roblox Studio y no deben considerarse visualmente validados.
+Los cambios están en la rama ui/folk-icon-system-v5, basada en la main que contiene V42. No se han ejecutado dentro de Roblox Studio y no deben considerarse visualmente validados.
