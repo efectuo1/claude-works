@@ -650,14 +650,25 @@ local function applyResponsiveLayout()
 	end
 end
 
-refit()
-applyResponsiveLayout()
-if workspace.CurrentCamera ~= nil then
-	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+local cameraViewportConnection: RBXScriptConnection? = nil
+local function bindResponsiveCamera()
+	if cameraViewportConnection ~= nil then
+		cameraViewportConnection:Disconnect()
+		cameraViewportConnection = nil
+	end
+	local camera = workspace.CurrentCamera
+	if camera ~= nil then
 		refit()
 		applyResponsiveLayout()
-	end)
+		cameraViewportConnection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+			refit()
+			applyResponsiveLayout()
+		end)
+	end
 end
+
+bindResponsiveCamera()
+workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(bindResponsiveCamera)
 
 task.spawn(function()
 	local peak = 0 -- el mayor tiempo restante visto: la barra se vacía respecto a él
