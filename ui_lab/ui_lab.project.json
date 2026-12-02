@@ -1,0 +1,29 @@
+{
+	"name": "ui-lab",
+	"tree": {
+		"$className": "DataModel",
+		"ReplicatedStorage": {
+			"$path": "src/ReplicatedStorage"
+		},
+		"Workspace": {
+			"$className": "Workspace",
+			"Baseplate": {
+				"$className": "Part",
+				"$properties": {
+					"Anchored": true,
+					"Size": [512, 20, 512],
+					"Position": [0, -10, 0],
+					"Color": [0.36, 0.6, 0.36],
+					"Material": "Grass"
+				}
+			}
+		},
+		"StarterPlayer": {
+			"$className": "StarterPlayer",
+			"StarterPlayerScripts": {
+				"$className": "StarterPlayerScripts",
+				"$path": "ui_lab/client"
+			}
+		}
+	}
+}

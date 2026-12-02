@@ -38,3 +38,11 @@ Las habilidades 2 y 3 necesitan nivel 10 y la 4 nivel 25, salvo en el modo de pr
 
 - El guardado en Studio necesita activar el acceso a los servicios de API del lugar (Configuración del juego → Seguridad). Sin eso, el progreso no se guarda y verás `ProfileStore: Roblox API services unavailable`. Las pruebas unitarias no lo necesitan.
 - Botón verde arriba a la derecha: inicia la misión "Primera caza". El progreso y los rechazos se ven en la ventana de salida.
+
+## Laboratorio de UI (mapa vacío)
+
+Para probar solo la interfaz, sin el mundo del juego:
+
+    rojo serve ui_lab/ui_lab.project.json
+
+En Studio pulsa Play y usa el botón TIENDA abajo a la izquierda. Los datos son de prueba y no tocan el progreso real.
