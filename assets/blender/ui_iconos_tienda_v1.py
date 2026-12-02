@@ -6,6 +6,7 @@ cada uno como PNG cuadrado de 512 x 512 con fondo transparente, listo para subir
 
 Uso: Blender > Scripting > Open > ui_iconos_tienda_v1.py > Run Script.
 Salida: ~/claude-works-blender-out/iconos/<nombre>.png
+Al terminar, los seis iconos quedan colocados en fila en la escena (Numpad 0 para ver la camara).
 
 Despues de subir cada PNG como Decal en Roblox, pega su ID en
 src/ReplicatedStorage/Shared/Definitions/UiAssets.luau (claves: pase_oro, pase_gemas,
@@ -212,19 +213,38 @@ def keep_scene_basics(keep):
             bpy.data.objects.remove(obj, do_unlink=True)
 
 
+def build_with_offset(build, offset_x):
+    """Construye un icono y lo desplaza en X; devuelve los objetos nuevos."""
+    before = set(bpy.data.objects)
+    build()
+    created = [obj for obj in bpy.data.objects if obj not in before]
+    for obj in created:
+        obj.location.x += offset_x
+    return created
+
+
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
     clear_scene()
     scene, cam = setup_render()
     basics = [o for o in bpy.data.objects]
+    # 1) Un PNG por icono, con la camara fija frente al origen.
     for name, build in ICONS.items():
         keep_scene_basics(basics)
         build()
         scene.render.filepath = os.path.join(OUT_DIR, f"{name}.png")
         bpy.ops.render.render(write_still=True)
         print(f"[ui_iconos_tienda_v1] {name} -> {scene.render.filepath}")
+    # 2) Al terminar, los seis iconos quedan visibles en fila para revisarlos en el viewport.
     keep_scene_basics(basics)
-    print(f"[ui_iconos_tienda_v1] listo: {len(ICONS)} iconos en {OUT_DIR}")
+    spacing = 3.0
+    count = len(ICONS)
+    for index, build in enumerate(ICONS.values()):
+        build_with_offset(build, (index - (count - 1) / 2) * spacing)
+    cam.location.x = 0
+    cam_data = cam.data
+    cam_data.ortho_scale = spacing * count + 1.0
+    print(f"[ui_iconos_tienda_v1] listo: {count} iconos en {OUT_DIR}. Cambia el viewport a vista de camara (Numpad 0).")
 
 
 main()

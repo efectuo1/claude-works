@@ -600,10 +600,11 @@ local function makeZombie(def: Types.MobDef): Model
 	highlight.Parent = model
 
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(160, 36)
+	gui.Size = UDim2.fromOffset(120, 24)
 	gui.StudsOffset = Vector3.new(0, 2.6 * scale + 0.8, 0)
 	gui.AlwaysOnTop = false
-	gui.MaxDistance = 90 -- sin esto, las etiquetas de todos los mobs se encimaban a cualquier distancia
+	-- 40 studs: a más distancia los nombres de un grupo de mobs se encimaban y no se podían leer
+	gui.MaxDistance = 40
 	gui.Adornee = root
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
@@ -612,7 +613,12 @@ local function makeZombie(def: Types.MobDef): Model
 	label.TextColor3 = Color3.fromRGB(255, 230, 200)
 	label.TextStrokeTransparency = 0.4
 	label.TextScaled = true
+	label.Font = Enum.Font.GothamBold
 	label.Parent = gui
+	local textLimit = Instance.new("UITextSizeConstraint")
+	textLimit.MaxTextSize = 16
+	textLimit.MinTextSize = 9
+	textLimit.Parent = label
 	gui.Parent = root
 
 	return model
