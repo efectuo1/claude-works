@@ -69,5 +69,5 @@ FolkStudUI.live(shop, {
 })
 
 open.Activated:Connect(function()
-	shop.Enabled = not shop.Enabled
+	FolkStudUI.show(shop, not shop.Enabled)
 end)

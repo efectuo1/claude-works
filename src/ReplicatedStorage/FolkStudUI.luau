@@ -999,6 +999,38 @@ local function blurEffect()
 	if not b then b = Instance.new("BlurEffect"); b.Name = "FolkStudBlur"; b.Size = 0; b.Parent = Lighting end
 	return b
 end
+-- Ninguna etiqueta se sale de su contenedor: si el texto es más ancho que su caja, baja el tamaño
+-- (la sombra de los títulos grandes baja igual). Se mide cuando la ventana ya tiene tamaño real.
+-- Marca una etiqueta con el atributo NoFit para dejarla tal cual.
+function M.fitLabels(gui)
+	task.spawn(function()
+		RunService.Heartbeat:Wait()
+		RunService.Heartbeat:Wait()
+		for _, label in ipairs(gui:GetDescendants()) do
+			if not (label:IsA("TextLabel") and label.AutomaticSize == Enum.AutomaticSize.X) or label:GetAttribute("NoFit") then
+				continue
+			end
+			local box = label.Parent
+			if box == nil or not box:IsA("GuiObject") or box.AbsoluteSize.X <= 0 or label.TextBounds.X <= 0 then
+				continue
+			end
+			local inset = if label.AnchorPoint.X == 0 then label.AbsolutePosition.X - box.AbsolutePosition.X else 0
+			local room = box.AbsoluteSize.X - 2 * inset - 10
+			if label.TextBounds.X <= room then
+				continue
+			end
+			local size = math.max(10, math.floor(label.TextSize * room / label.TextBounds.X))
+			label.TextSize = size
+			label.Size = UDim2.fromOffset(0, size * 1.3)
+			local drop = box:FindFirstChild(label.Name .. "Drop")
+			if drop ~= nil and drop:IsA("TextLabel") then
+				drop.TextSize = size
+				drop.Size = label.Size
+			end
+		end
+	end)
+end
+
 function M.show(gui, on)
 	local turn = (gui:GetAttribute("ShowTurn") or 0) + 1
 	gui:SetAttribute("ShowTurn", turn)
@@ -1012,6 +1044,7 @@ function M.show(gui, on)
 	if on then
 		gui.Enabled = true
 		M.pop(gui)
+		M.fitLabels(gui)
 	elseif M.PREFERENCES.reducedMotion or GuiService.ReducedMotionEnabled then
 		gui.Root.Stage.Pop.Scale = 1
 		gui.Enabled = false
