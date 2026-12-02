@@ -9930,42 +9930,7 @@ for k in range(14):
                    random.uniform(230.0, 300.0)))
 
 
-def sea_h(x, y):
-    h = -36.0
-    h += 10.0 * billow(x * 0.0085, y * 0.0072, _P[0])
-    h += 5.0 * billow(x * 0.021, y * 0.018, _P[1])
-    h += 2.0 * billow(x * 0.052, y * 0.047, _P[2])
-    for (mx_, my_, mh, mr) in mounds:
-        d2 = ((x - mx_) ** 2 + (y - my_) ** 2) / (mr * mr)
-        if d2 < 9.0:
-            h += mh * exp(-d2) * (0.85 + 0.3 * billow(x * 0.03 + mx_, y * 0.03, _P[1]))
-    edge = max(0.0, (hypot(x, y) - 1500.0) / 300.0)
-    h += 80.0 * min(edge, 1.4) ** 2
-    return h
-
-
-def sea_surface(extent=1800.0, step=24.0):
-    n = int(2 * extent / step) + 1
-    bm = bmesh.new()
-    grid, hs = [], []
-    for i in range(n):
-        row, hr = [], []
-        for j in range(n):
-            x, y = -extent + i * step, -extent + j * step
-            h = sea_h(x, y)
-            row.append(bm.verts.new((x, y, h)))
-            hr.append(h)
-        grid.append(row)
-        hs.append(hr)
-    for i in range(n - 1):
-        for j in range(n - 1):
-            f = bm.faces.new((grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]))
-            avg = (hs[i][j] + hs[i + 1][j] + hs[i + 1][j + 1] + hs[i][j + 1]) / 4.0
-            f.material_index = 1 if avg < -29.0 else 0
-    finalize(bm, "Mar_de_Nubes", COL["nubes"], [MAT["sea"], MAT["sea_shade"]], smooth=True)
-
-
-sea_surface()
+# Sin suelo blanco de nubes: solo islas, nubes y raices gigantes.
 for (px_, py_) in PIERS:
     cloud_mass(px_, py_, SEA_Z + 6.0, 34.0, n=5)
 
