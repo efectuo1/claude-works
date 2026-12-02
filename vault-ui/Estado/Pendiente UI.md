@@ -24,6 +24,11 @@ actualizado: 2026-11-29
 - INICIO pasa de aviso de texto a guía de cuatro pasos.
 - Script de Blender `assets/blender/ui_iconos_tienda_v1.py` para los iconos de pases, pociones y cofre; claves nuevas en `UiAssets`.
 
+## Estado tras la Parte 22
+- PREMIOS, MEJORAS, ÍNDICE, INICIO, TIENDA, FRUTAS, AJUSTES y MODOS ya tienen ventana propia (no son placeholders).
+- Pendiente de validar en Studio: tarjeta de progreso y barra de estadísticas frente a la barra de Roblox; tamaño de las etiquetas de mobs a 40 studs.
+- Pendiente del usuario: IDs de los gamepasses en Shop.luau y los PNG de los iconos.
+
 ## Pendiente
 - Ejecutar en Roblox Studio las pruebas visuales, funcionales y táctiles en móvil vertical/horizontal, tableta y escritorio.
 - Revisar safe areas y tamaños táctiles de todas las ventanas; algunos paneles siguen usando escalado uniforme y necesitan pruebas en móviles pequeños.
