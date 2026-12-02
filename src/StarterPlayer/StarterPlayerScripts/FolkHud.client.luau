@@ -140,8 +140,17 @@ if giftButton ~= nil then
 	giftButton:Destroy() -- sin regalos todavía: no mostrar un botón que no hace nada
 end
 local rankLabel = rankStage:FindFirstChild("Rebirth")
-if rankLabel ~= nil and rankLabel:FindFirstChild("Label") ~= nil then
-	(rankLabel.Label :: TextLabel).Text = "SUBIR DE RANGO"
+if rankLabel ~= nil then
+	-- El texto del kit (53 px) es más ancho que el botón y se solapaba con "Cerrar".
+	-- Se cambia también la sombra (LabelDrop) y se reduce hasta caber con fitLabels.
+	for _, name in { "Label", "LabelDrop" } do
+		local label = rankLabel:FindFirstChild(name)
+		if label ~= nil and label:IsA("TextLabel") then
+			label.Text = "SUBIR DE RANGO"
+			label.TextSize = 40
+		end
+	end
+	M.fitLabels(rankGui)
 end
 
 local function refreshRankWindow()
@@ -607,15 +616,20 @@ local function buildAbilitiesWindow(): ScreenGui
 		local status = Label.box(card, "State", "", 72, 54, 254, 24, 18, 6, WHITE, Enum.TextXAlignment.Left)
 		table.insert(stateLabels, status)
 
-		local typeLine = if ability.kind == "area"
-			then "ÁREA · RADIO " .. tostring(ability.radius)
+		-- Tres líneas cortas en vez de una larga que se partía en dos: tipo, alcance y rareza.
+		local kindLine = if ability.kind == "area"
+			then "ÁREA"
 			elseif ability.kind == "multi"
-			then "COMBO · " .. tostring(ability.hits) .. " GOLPES · ALCANCE " .. tostring(ability.range)
-			else "OBJETIVO · ALCANCE " .. tostring(ability.range)
+			then "COMBO " .. tostring(ability.hits) .. " GOLPES"
+			else "OBJETIVO"
+		local reachLine = if ability.kind == "area"
+			then "RADIO " .. tostring(ability.radius)
+			else "ALCANCE " .. tostring(ability.range)
 		local rarityLabel = if ability.rarity == "Common" then "COMÚN" elseif ability.rarity == "Rare" then "RARO" elseif ability.rarity == "Epic" then "ÉPICO" else string.upper(ability.rarity)
-		local stats = "DAÑO " .. tostring(ability.damage) .. " · " .. typeLine
-			.. "\nRECARGA " .. tostring(ability.cooldown) .. "s · " .. rarityLabel
-		Label.box(card, "Stats", stats, 14, 92, 316, 62, 17, 6, WHITE, Enum.TextXAlignment.Left)
+		local stats = "DAÑO " .. tostring(ability.damage) .. " · " .. kindLine
+			.. "\n" .. reachLine .. " · RECARGA " .. tostring(ability.cooldown) .. "s"
+			.. "\nRAREZA: " .. rarityLabel
+		Label.box(card, "Stats", stats, 14, 90, 316, 70, 15, 6, WHITE, Enum.TextXAlignment.Left)
 	end
 
 	Label.box(stage, "FruitNotice", "El equipamiento y las habilidades propias de cada fruta aún no están activos. Este catálogo muestra las cuatro habilidades que ya funcionan.", 38, 542, W - 76, 42, 16, 5, WHITE)
