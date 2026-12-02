@@ -83,6 +83,10 @@ PAL = {
     "camel": ((198, 152, 98), 0.9, 0.0),
     "cactus": ((84, 150, 86), 0.85, 0.0),
     "bone": ((236, 228, 206), 0.9, 0.0),
+    "poneglyph": ((52, 96, 196), 0.3, 0.25),
+    "glyph": ((22, 44, 120), 0.4, 0.0),
+    "dome_green": ((70, 160, 116), 0.35, 0.0),
+    "dome_pink": ((214, 128, 156), 0.35, 0.0),
 }
 
 
@@ -148,6 +152,7 @@ class Geo:
 
 
 G = Geo()
+VAULT = [0.0, 0.0, 0.0]   # (x, y, z) de la sala secreta, rellenado al construir
 
 
 def face(mat, *pts):
@@ -500,12 +505,13 @@ def _quant(v, step):
 
 
 def terrace_ramp(x, y):
+    """Suelo de calle de la ciudad (bajo); el mesa del palacio se monta encima."""
     s = math.hypot(x - PALACE[0], y / 1.1)
-    return 30.0 * (1.0 - smooth(70.0, 205.0, s))
+    return 8.0 + 6.0 * (1.0 - smooth(120.0, 200.0, s))
 
 
 def _plaza_z():
-    return round(30.0 * (1.0 - smooth(70.0, 205.0, math.hypot(PLAZA[0] - PALACE[0], PLAZA[1] / 1.1))), 1)
+    return round(terrace_ramp(PLAZA[0], PLAZA[1]), 1)
 
 
 PLAZA_Z = _plaza_z()
@@ -540,18 +546,21 @@ def H(x, y):
         wall = smooth(58.0, 84.0, d) * (1.0 - smooth(116.0, 160.0, d))
         top = 34.0 + 6.0 * fbm(x * 0.02, y * 0.02, SEED + 3, 3)
         h = _lerp(h, top + 0.0, wall * cs)
-    # ciudad en terrazas
+    # ciudad: calles bajas, plaza y mesa del palacio con escalera frontal
     cm = city_mask(x, y)
     if cm > 0.0:
-        ramp = terrace_ramp(x, y)
-        terr = _quant(ramp, 5.0)
+        city_h = terrace_ramp(x, y)
         w = 0.0
         for yk in RAMP_STREETS:
             w = max(w, 1.0 - smooth(8.0, 13.0, abs(y - yk)))
-        city_h = _lerp(terr, ramp, w)
         pz = 1.0 - smooth(PLAZA_R - 2.0, PLAZA_R + 12.0, math.hypot(x - PLAZA[0], y - PLAZA[1]))
         if pz > 0.0:
             city_h = _lerp(city_h, PLAZA_Z, pz)
+        rp = math.hypot(x - PALACE[0], y - PALACE[1])
+        city_h = max(city_h, 34.0 * (1.0 - smooth(92.0, 100.0, rp)))
+        if abs(x - PALACE[0]) < 9.0 and PALACE[1] - 112.0 <= y <= PALACE[1] - 92.0:
+            t = (y - (PALACE[1] - 112.0)) / 20.0
+            city_h = _quant(_lerp(8.0, 34.0, t), 2.6)
         h = _lerp(h, city_h, cm)
     # oasis: cubeta del estanque
     od = math.hypot(x - SITES["oasis"][0], y - SITES["oasis"][1])
@@ -694,49 +703,93 @@ def flag_pole(x, y, z0, h=18.0, mat="red"):
     box("azure", x + 3.6, y, z0 + h - 5.8, 7.0, 0.27, 1.2)
 
 
+def glyph_block(cx, cy, z0, sz):
+    """Bloque de poneglifo: cubo azul con paneles grabados en las cuatro caras."""
+    box("poneglyph", cx, cy, z0, sz, sz, sz)
+    nu, nv = 5, 6
+    q = sz * 0.055
+    for ny, nx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+        for i in range(nu):
+            for j in range(nv):
+                if (i * 7 + j * 3 + int(abs(nx) + 2 * abs(ny))) % 5 == 0:
+                    continue  # huecos entre simbolos
+                u = (-0.36 + 0.72 * (i + 0.5) / nu) * sz
+                v = z0 + (0.12 + 0.76 * (j + 0.5) / nv) * sz
+                if ny != 0:
+                    px_, py_ = cx + u, cy + ny * (sz / 2.0 + 0.08)
+                    dface("glyph", (px_ - q, py_, v - q), (px_ + q, py_, v - q),
+                          (px_ + q, py_, v + q), (px_ - q, py_, v + q))
+                else:
+                    px_, py_ = cx + nx * (sz / 2.0 + 0.08), cy + u
+                    dface("glyph", (px_, py_ - q, v - q), (px_, py_ + q, v - q),
+                          (px_, py_ + q, v + q), (px_, py_ - q, v + q))
+
+
+def secret_vault():
+    """Sala secreta del palacio: cubo de Poneglifo sobre un pedestal dorado."""
+    vx, vy = PALACE[0] - 6.0, PALACE[1] + 80.0
+    z = H(vx, vy) + 0.2
+    W, D, HH = 34.0, 26.0, 20.0
+    box("plaster", vx, vy + D / 2.0 - 1.25, z, W, 2.5, HH)                 # pared trasera
+    box("plaster", vx - W / 2.0 + 1.25, vy, z, 2.5, D, HH)                 # pared oeste
+    box("plaster", vx + W / 2.0 - 1.25, vy, z, 2.5, D, HH)                 # pared este
+    box("plaster", vx - W / 4.0 - 1.5, vy - D / 2.0 + 1.25, z, W / 2.0 - 3.0, 2.5, HH)
+    box("plaster", vx + W / 4.0 + 1.5, vy - D / 2.0 + 1.25, z, W / 2.0 - 3.0, 2.5, HH)
+    box("gold", vx, vy - D / 2.0 + 1.25, z + HH - 3.0, 8.0, 3.0, 3.0)      # dintel
+    box("plaster_warm", vx, vy, z + HH, W + 1.0, D + 1.0, 2.0)             # techo
+    box("paving", vx, vy, z + 0.1, W - 2.5, D - 2.5, 0.3)                  # suelo
+    for sgn in (-1, 1):                                                    # friso dorado
+        box("brass", vx + sgn * (W / 2.0 - 2.0), vy, z + 3.0, 0.8, D - 3.0, 1.2)
+        box("brass", vx, vy + sgn * (D / 2.0 - 2.0), z + 3.0, W - 3.0, 0.8, 1.2)
+    box("stone", vx, vy, z + 0.3, 16.0, 16.0, 3.0)                         # pedestal
+    box("gold", vx, vy, z + 3.3, 17.0, 17.0, 0.6)
+    glyph_block(vx, vy, z + 3.9, 13.0)                                     # poneglifo
+    return vx, vy, z
+
+
 def palace():
-    """Gran Palacio de Alubarna: podio escalonado, patio, cupula central y cuatro torres."""
+    """Palacio de Alubarna sobre el mesa: domos de colores, almenas, torres y escalera."""
     px, py = PALACE
-    z = H(px, py) + 0.5
-    box("plaster", px, py, z - 2.0, 178.0, 122.0, 2.5)                  # podio
-    box("plaster_warm", px, py, z + 0.5, 150.0, 98.0, 10.0)             # zocalo
-    box("paving", px, py, z + 10.5, 120.0, 76.0, 0.8)                   # patio
-    # alas y cuerpo central con fachada ceremonial
-    box("plaster", px - 46.0, py, z + 10.5, 56.0, 92.0, 34.0)
-    box("plaster", px + 46.0, py, z + 10.5, 56.0, 92.0, 34.0)
-    box("plaster_warm", px, py + 6.0, z + 10.5, 64.0, 80.0, 50.0)
-    box("plaster", px, py - 44.0, z + 10.5, 92.0, 6.0, 34.0)
-    # arcos de la fachada (ventanas oscuras en arco)
-    for k in range(7):
-        ax = px - 39.0 + k * 13.0
-        box("window", ax, py - 47.5, z + 16.0, 4.0, 0.5, 9.0)
-        box("window", ax, py - 47.5, z + 27.0, 4.0, 0.5, 4.0)
-    # columnata de entrada con capiteles dorados
-    for side in (-1, 1):
-        for k in range(5):
-            cx_ = px + side * (14.0 + k * 6.0)
-            cyl("stone", cx_, py - 50.0, z + 10.5, 1.4, 22.0, seg=10)
-            box("gold", cx_, py - 50.0, z + 32.0, 3.6, 3.6, 1.6)
-    # escalinata frontal
-    for k in range(10):
-        box("stone", px, py - 56.0 - k * 4.0, z + 0.5 + k * 0.5, 40.0 + k * 3.0, 4.0, 1.0)
-    # cupula central y aguja
-    cyl("brass", px, py + 6.0, z + 60.5, 22.0, 6.0, seg=28)
-    dome("azure", px, py + 6.0, z + 66.5, 26.0, sz=1.25, seg=28, rings=6)
-    cone("gold", px, py + 6.0, z + 66.5 + 32.0, 1.4, 18.0, seg=8)
-    # torres de esquina con cupulas de cebolla
-    for sx_, sy_ in ((-1, -1), (-1, 1), (1, -1), (1, 1)):
-        tx, ty = px + sx_ * 62.0, py + sy_ * 40.0
-        cyl("plaster", tx, ty, z + 10.5, 7.5, 44.0, seg=14, r1=6.5)
-        cyl("brass", tx, ty, z + 54.5, 8.0, 2.2, seg=14)
-        onion("azure", tx, ty, z + 56.7, 8.4, 20.0, seg=14)
-        cone("gold", tx, ty, z + 76.0, 0.6, 9.0, seg=6)
-        flag_pole(tx, ty, z + 84.0, h=12.0, mat="red" if sx_ > 0 else "azure")
-    # jardines colgantes en el patio
-    for k in range(4):
+    z = H(px, py) + 0.4
+    box("plaster", px, py, z - 1.0, 176.0, 120.0, 1.6)                     # podio
+    box("paving", px, py, z + 0.6, 118.0, 72.0, 0.4)                       # patio
+    box("plaster_warm", px, py - 4.0, z + 0.6, 112.0, 62.0, 30.0)          # cuerpo central
+    box("plaster", px - 54.0, py, z + 0.6, 44.0, 84.0, 26.0)               # alas
+    box("plaster", px + 54.0, py, z + 0.6, 44.0, 84.0, 26.0)
+    box("plaster", px, py - 35.0, z + 0.6, 104.0, 5.0, 30.0)               # fachada ceremonial
+    for k in range(9):                                                     # arcos y dorados
+        ax = px - 46.0 + k * 11.5
+        box("window", ax, py - 37.6, z + 13.0, 3.6, 0.5, 9.0)
+        box("gold", ax, py - 37.6, z + 23.5, 4.6, 0.6, 1.6)
+    for k in range(-8, 9):                                                 # almenas
+        box("plaster", px + k * 6.0, py - 35.0, z + 30.6, 3.0, 5.0, 3.0)
+    for sgn in (-1, 1):
+        for k in range(-6, 7):
+            box("plaster", px + sgn * 75.5, py + k * 6.0, z + 26.6, 3.0, 3.0, 3.0)
+    cyl("brass", px, py - 4.0, z + 30.6, 16.0, 4.0, seg=28)               # tambor central
+    dome("azure", px, py - 4.0, z + 34.6, 20.0, sz=1.25, seg=28, rings=6)
+    cone("gold", px, py - 4.0, z + 59.6, 1.2, 20.0, seg=8)
+    for mat, dx, dy, r in (("gold", -28.0, -4.0, 11.0), ("dome_green", 28.0, -4.0, 11.0),
+                           ("gold", -22.0, -30.0, 8.0), ("azure", 22.0, -30.0, 8.0),
+                           ("dome_pink", -54.0, -30.0, 12.0), ("azure", 54.0, -30.0, 12.0),
+                           ("dome_pink", -54.0, 32.0, 12.0), ("dome_green", 54.0, 32.0, 12.0)):
+        zb = z + 30.6 if abs(dx) < 40.0 else z + 26.6
+        onion(mat, px + dx, py + dy, zb, r, r * 1.7, seg=14)
+    for sx_, sy_ in ((-1, -1), (-1, 1), (1, -1), (1, 1)):                 # torres de esquina
+        tx, ty = px + sx_ * 70.0, py + sy_ * 48.0
+        cyl("plaster", tx, ty, z + 0.6, 7.5, 40.0, seg=14, r1=6.5)
+        cyl("brass", tx, ty, z + 40.6, 8.0, 2.0, seg=14)
+        onion("azure" if sx_ * sy_ > 0 else "gold", tx, ty, z + 42.6, 8.4, 18.0, seg=14)
+        cone("gold", tx, ty, z + 60.6, 0.6, 9.0, seg=6)
+        flag_pole(tx, ty, z + 69.6, h=12.0, mat="red" if sx_ > 0 else "azure")
+    for sgn in (-1, 1):                                                    # flancos de la escalera
+        box("plaster", px + sgn * 12.0, py - 102.0, 8.0, 3.0, 20.0, 30.0)
+        box("gold", px + sgn * 12.0, py - 92.0, 38.0, 4.0, 4.0, 1.0)
+    for k in range(4):                                                     # jardines colgantes
         ang = TAU * k / 4 + 0.4
-        cyl("wood", px + math.cos(ang) * 40.0, py + math.sin(ang) * 22.0, z + 11.3, 4.0, 1.4, seg=10)
-        dome("leaf", px + math.cos(ang) * 40.0, py + math.sin(ang) * 22.0, z + 12.7, 5.0, sz=0.9, seg=10, rings=3)
+        cyl("wood", px + math.cos(ang) * 40.0, py + math.sin(ang) * 22.0 - 4.0, z + 1.0, 4.0, 1.4, seg=10)
+        dome("leaf", px + math.cos(ang) * 40.0, py + math.sin(ang) * 22.0 - 4.0, z + 2.4, 5.0,
+             sz=0.9, seg=10, rings=3)
 
 
 def city(seed):
@@ -751,6 +804,8 @@ def city(seed):
             if e > 0.90:
                 continue
             if math.hypot(x - PALACE[0], y - PALACE[1]) < 118.0:
+                continue
+            if abs(x - PALACE[0]) < 18.0 and PALACE[1] - 118.0 < y < PALACE[1] - 86.0:
                 continue
             if math.hypot(x - PLAZA[0], y - PLAZA[1]) < PLAZA_R + 14.0:
                 continue
@@ -1025,7 +1080,9 @@ def empty_list(seed):
             out.append((x, y, H(x, y) + 0.3, "Spawn_Mob_%s_%d" % (tag, k + 1), "SPAWN"))
     out.append((PLAZA[0], PLAZA[1], PLAZA_Z + 0.3, "ZonaSegura_Plaza", "SAFE"))
     out.append((SITES["oasis"][0], SITES["oasis"][1] + 40.0, H(*SITES["oasis"]) + 0.3, "ZonaSegura_Oasis", "SAFE"))
-    out.append((SITES["tomb"][0] + 10.0, SITES["tomb"][1] + 20.0, H(*SITES["tomb"]) + 2.0, "Sala_Secreta_Tumba", "SECRET"))
+    vx, vy, vz = VAULT
+    out.append((vx, vy, vz + 1.0, "Sala_Secreta_Poneglyph", "SECRET"))
+    out.append((vx, vy, vz + 9.0, "Poneglifo_Arabasta", "SECRET"))
     return out
 
 
@@ -1052,6 +1109,7 @@ def build_island(seed=SEED):
     rng = random.Random(seed)
     cells = build_terrain()
     palace()
+    VAULT[:] = secret_vault()
     city(seed)
     plaza_market()
     oasis(seed)
