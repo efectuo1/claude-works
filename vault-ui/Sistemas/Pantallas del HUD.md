@@ -9,7 +9,7 @@ Dos barras de botones, con cinco accesos cada una:
 - Derecha: FRUTAS, MODOS, PREMIOS, INICIO y AJUSTES.
 
 ## Ventanas principales
-- TIENDA: cambio oro↔gemas, pases, pociones y pestañas de sección. Las cinco pestañas se distribuyen dentro del ancho del panel.
+- TIENDA: ventana con secciones del kit y pestañas laterales PACK, PASES, POCIONES y CAMBIO. Arriba, oro y gemas del jugador. PACK es el Pack del Capitán (todos los pases con descuento), PASES son tarjetas de Robux (ACTIVO si ya se tiene), POCIONES se pagan con gemas y CAMBIO convierte oro↔gemas (x1, x10, MÁX).
 - RANGO: ventana del kit con los datos del sistema de progresión.
 - MEJORAS: panel que muestra rango actual, suerte y multiplicadores, coste/requisitos del siguiente rango y potenciador de XP activo. Incluye accesos a RANGO y TIENDA.
 - ÍNDICE: lanzador visual para abrir las demás ventanas registradas.
@@ -17,7 +17,7 @@ Dos barras de botones, con cinco accesos cada una:
 - FRUTAS: compendio de las cuatro habilidades definidas en Abilities.luau. El orden de teclas 1–4 coincide con CombatClient. El equipamiento de frutas aún no está activo y se indica en pantalla.
 - MODOS: tarjetas de oleadas y jefes con información recibida del servidor.
 - PREMIOS: recompensas diarias y por tiempo, si están disponibles los remotos.
-- INICIO: aviso de bienvenida con instrucciones básicas.
+- INICIO: guía de cuatro pasos (combate, subir de nivel, oleadas y jefes, tienda) con botón A JUGAR.
 - AJUSTES: preferencias locales de reducir animaciones y desenfoque de fondo. No incluye controles ficticios de audio o gráficos.
 
 ## Ventanas y lectura

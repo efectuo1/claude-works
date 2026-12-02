@@ -17,6 +17,13 @@ actualizado: 2026-11-29
 - Inventario más compacto, con descripciones ajustadas y estados vacíos sin duplicados.
 - El escalado del kit vuelve a enlazarse cuando cambia la cámara activa.
 
+## Parte 22 (en main, sin validar en Studio)
+- Tienda nueva sobre `M.shop` del kit: cartera, Pack del Capitán, pases en cuadrícula, pociones y cambio. Quita los textos "Próximamente" de Códigos y Frutas.
+- Catálogo de pases en `Shop.luau`: Oro x2, Gemas x2, Suerte VIP, Suerte Dragón y el paquete que los incluye (`includes`). Precios provisionales y sin `gamePassId` hasta crearlos en Creator Hub.
+- `GamePassService`: un paquete cuenta como tener los pases que incluye, sin duplicar efectos. Pruebas nuevas en `GamePassService.spec`.
+- INICIO pasa de aviso de texto a guía de cuatro pasos.
+- Script de Blender `assets/blender/ui_iconos_tienda_v1.py` para los iconos de pases, pociones y cofre; claves nuevas en `UiAssets`.
+
 ## Pendiente
 - Ejecutar en Roblox Studio las pruebas visuales, funcionales y táctiles en móvil vertical/horizontal, tableta y escritorio.
 - Revisar safe areas y tamaños táctiles de todas las ventanas; algunos paneles siguen usando escalado uniforme y necesitan pruebas en móviles pequeños.

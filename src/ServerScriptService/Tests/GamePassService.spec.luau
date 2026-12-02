@@ -43,6 +43,47 @@ return {
 				expect(not service.owns(1, "sin_id"), "un pase sin ID no es comprable")
 			end,
 
+			["un paquete cuenta como tener los pases que incluye, sin duplicar efectos"] = function()
+				local bundleCatalog = {
+					{ id = "oro_x2", title = "Oro x2", desc = "", price = 1, gamePassId = 5, perk = { goldMult = 2 } },
+					{ id = "suerte", title = "Suerte", desc = "", price = 1, gamePassId = 6, perk = { luck = 0.1 } },
+					{ id = "paquete", title = "Paquete", desc = "", price = 1, gamePassId = 7, perk = {}, includes = { "oro_x2", "suerte" } },
+				}
+				local service = GamePassService.new(function(_userId: number, gamePassId: number): boolean
+					return gamePassId == 7
+				end, bundleCatalog)
+				service.refresh(1)
+				expect(service.owns(1, "oro_x2"), "el paquete incluye el pase de oro")
+				expect(service.owns(1, "suerte"), "el paquete incluye el pase de suerte")
+				expect(service.perksFor(1).goldMult == 2, "el oro sale x2, no x4")
+				expect(math.abs(service.perksFor(1).luck - 0.1) < 1e-9, "la suerte no se cuenta dos veces")
+			end,
+
+			["un paquete no se regala a quien solo tiene un pase suelto"] = function()
+				local bundleCatalog = {
+					{ id = "oro_x2", title = "Oro x2", desc = "", price = 1, gamePassId = 5, perk = { goldMult = 2 } },
+					{ id = "suerte", title = "Suerte", desc = "", price = 1, gamePassId = 6, perk = { luck = 0.1 } },
+					{ id = "paquete", title = "Paquete", desc = "", price = 1, gamePassId = 7, perk = {}, includes = { "oro_x2", "suerte" } },
+				}
+				local service = GamePassService.new(function(_userId: number, gamePassId: number): boolean
+					return gamePassId == 5
+				end, bundleCatalog)
+				service.refresh(1)
+				expect(service.owns(1, "oro_x2"), "tiene el pase suelto")
+				expect(not service.owns(1, "suerte"), "no tiene el otro pase")
+				expect(not service.owns(1, "paquete"), "no tiene el paquete")
+			end,
+
+			["el catálogo real: el ahorro del paquete es verdadero"] = function()
+				local Shop = require(game:GetService("ReplicatedStorage").Shared.Definitions.Shop)
+				for _, pass in Shop.GAMEPASSES do
+					if pass.includes ~= nil then
+						expect(pass.oldPrice == Shop.includedTotal(pass), "oldPrice debe ser la suma de los pases incluidos")
+						expect(pass.price < (pass.oldPrice or 0), "el paquete debe costar menos que la suma")
+					end
+				end
+			end,
+
 			["al olvidar a un jugador se borran sus pases"] = function()
 				local service = GamePassService.new(function(): boolean
 					return true

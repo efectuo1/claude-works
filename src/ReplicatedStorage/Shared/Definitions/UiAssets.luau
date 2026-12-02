@@ -22,6 +22,13 @@ local IDS: { [string]: string } = {
 	modos = "",
 	inicio = "",
 	ajustes = "",
+	-- Tienda (los genera assets/blender/ui_iconos_tienda_v1.py)
+	pase_oro = "",
+	pase_gemas = "",
+	pase_suerte = "",
+	pase_pack = "",
+	pocion_xp = "",
+	cofre = "",
 }
 
 function UiAssets.get(key: string): string?

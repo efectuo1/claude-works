@@ -213,6 +213,27 @@ local function vectorGlyph(parent, name, kind, cx, cy, size, palette, z)
 		part("Gem", 32, 30, 35, 35, main, 45, 5)
 		strokeLine("GemFacet", 18, 28, 46, 28, 2.5, WHITE)
 		strokeLine("GemCut", 32, 17, 32, 45, 2.5, accent)
+	elseif kind == "clover" then
+		strokeLine("Stem", 33, 38, 43, 57, 4, accent)
+		part("LeafA", 23, 23, 21, 21, main, 0, 10)
+		part("LeafB", 41, 23, 21, 21, main, 0, 10)
+		part("LeafC", 23, 40, 21, 21, main, 0, 10)
+		part("LeafD", 41, 40, 21, 21, main, 0, 10)
+		part("Heart", 32, 32, 12, 12, accent, 45, 4)
+	elseif kind == "crown" then
+		part("Band", 32, 48, 44, 12, accent, 0, 4)
+		part("SpikeL", 17, 33, 10, 26, main, -14, 4)
+		part("SpikeM", 32, 28, 11, 34, main, 0, 4)
+		part("SpikeR", 47, 33, 10, 26, main, 14, 4)
+		part("JewelL", 15, 18, 8, 8, WHITE, 0, 4)
+		part("JewelM", 32, 11, 9, 9, WHITE, 0, 4)
+		part("JewelR", 49, 18, 8, 8, WHITE, 0, 4)
+		part("Stud", 32, 48, 8, 5, WHITE, 0, 2, false)
+	elseif kind == "potion" then
+		part("Flask", 32, 40, 36, 32, main, 0, 16)
+		part("Neck", 32, 20, 13, 22, WHITE, 0, 4)
+		part("Cork", 32, 9, 17, 9, accent, 0, 4)
+		part("Shine", 23, 38, 5, 14, WHITE, 0, 3, false)
 	end
 	return root
 end
@@ -242,12 +263,17 @@ local function button(parent, name, x, y, w, h, r, pal, z, o)
 	if o.offer then b:SetAttribute("Offer", o.offer) end
 	return b
 end
+-- offer.priceText replaces the Robux price (gems, gold...); offer.action names the handler (default "buy"); cfg.noGift drops the gift button, since game passes cannot be gifted
 local function price(parent, x, y, w, h, offer, cfg, z)
-	local gift = button(parent, "Gift", x, y, h, h, 12, M.COLOR.purple, z, { action = "gift", offer = offer.id })
-	art(gift, "Icon", cfg.giftIcon or M.ART.gift, h / 2, (h - 4) / 2, h - 12, gift.ZIndex + 1)
-	local bw = w - h - 10
-	local b = button(parent, "Buy", x + h + 10, y, bw, h, 12, M.COLOR.lime, z, { action = "buy", offer = offer.id })
-	text(b, "Price", ROBUX .. " " .. offer.price, bw / 2, offer.sub and (h / 2 - 8) or (h / 2 - 2), math.floor(h * (offer.sub and 0.42 or 0.52)), b.ZIndex + 1)
+	local bx, bw = x, w
+	if not cfg.noGift then
+		local gift = button(parent, "Gift", x, y, h, h, 12, M.COLOR.purple, z, { action = "gift", offer = offer.id })
+		art(gift, "Icon", cfg.giftIcon or M.ART.gift, h / 2, (h - 4) / 2, h - 12, gift.ZIndex + 1)
+		bx, bw = x + h + 10, w - h - 10
+	end
+	local b = button(parent, "Buy", bx, y, bw, h, 12, offer.buyColor or M.COLOR.lime, z, { action = offer.action or "buy", offer = offer.id })
+	local label = offer.priceText or (ROBUX .. " " .. offer.price)
+	text(b, "Price", label, bw / 2, offer.sub and (h / 2 - 8) or (h / 2 - 2), math.floor(h * (offer.sub and 0.42 or 0.52)), b.ZIndex + 1)
 	if offer.sub then text(b, "Sub", offer.sub, bw / 2, h - 11, 14, b.ZIndex + 2) end
 end
 local function closeButton(parent, x, y)
@@ -349,7 +375,18 @@ local function bundle(c, y, w, d, cfg)
 	new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, hex("A8FF00")), ColorSequenceKeypoint.new(0.5, hex("FF2BD6")), ColorSequenceKeypoint.new(1, hex("00A2FF")) }) }, title)
 	if d.limited then text(f, "Limited", d.limited, w - 16, 2, 25, 7, hex("FFC800"), "right"):SetAttribute("Wiggle", 0) end
 	for i, l in ipairs(d.lines or {}) do text(f, "Line" .. i, l[1], 18, 42 + i * 33, 21, 5, l[2] or WHITE, "left") end
-	for i, a in ipairs(d.show or {}) do sticker(f, "Show" .. i, a, 370 + i * 130, 118, 130, 4, true) end
+	-- show: image ids, or { glyph = "coin", color = M.COLOR.gold } for the vector drawings
+	local shown = d.show or {}
+	local step = 112
+	for i, a in ipairs(shown) do
+		local cx = w - 16 - #shown * step + step / 2 + (i - 1) * step
+		if type(a) == "table" and a.glyph then vectorGlyph(f, "Show" .. i, a.glyph, cx, 150, 104, a.color, 4)
+		else sticker(f, "Show" .. i, a, cx, 150, 130, 4, true) end
+	end
+	if d.off then
+		local burst = rect(f, "Off", w - 96, 14, 74, 74, 37, 7, WARN); ink(burst, 3); burst.Rotation = 8
+		text(burst, "Label", d.off, 37, 37, 24, 8)
+	end
 	if d.old then
 		text(f, "OldPrice", ROBUX .. " " .. d.old, 120, 176, 20, 7, WARN)
 		rect(f, "Strike", 86, 175, 68, 3, 1, 8, WARN)
@@ -357,22 +394,75 @@ local function bundle(c, y, w, d, cfg)
 	price(f, 18, 184, 250, 48, d, cfg, 4)
 	return y + h + 14
 end
+-- art as an image when there is one, otherwise the vector drawing named by glyph
+local function icon(parent, name, d, cx, cy, size, z, float)
+	if d.art then return sticker(parent, name, d.art, cx, cy, size, z, float) end
+	if d.glyph then return vectorGlyph(parent, name, d.glyph, cx, cy, size, d.color or M.COLOR.amber, z) end
+	return nil
+end
+-- text that wraps and shrinks to its box instead of spilling past the card
+local function fitText(parent, name, str, x, y, w, h, size, z, col, align)
+	local l = new("TextLabel", { Name = name, BackgroundTransparency = 1, FontFace = FONT, Text = str, TextColor3 = col or WHITE, TextScaled = true, TextWrapped = true,
+		TextXAlignment = align or Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Center, Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), ZIndex = z }, parent)
+	new("UITextSizeConstraint", { MaxTextSize = size, MinTextSize = 10 }, l)
+	new("UIStroke", { Name = "UIStroke", Thickness = 3, Color = BLACK, LineJoinMode = TEXT_JOIN }, l)
+	return l
+end
+-- two cards per row. Each is named "Pass" .. id so the screen can find it and mark it as owned
 local function passes(c, y, list, cfg)
 	local cw, gap, h = 408, 12, 226
 	for i, d in ipairs(list) do
 		local pal = d.color or M.COLOR.amber
-		local x = (i - 1) * (cw + gap)
-		lift(shadow(c, "Pass" .. i, x, y, cw, h, 16, 1))
-		local f = rect(c, "Pass" .. i, x, y, cw, h, 16, 2, pal[3]); ink(f, 4); lift(f)
+		local x = ((i - 1) % 2) * (cw + gap)
+		local top = y + math.floor((i - 1) / 2) * (h + gap)
+		local key = "Pass" .. (d.id or i)
+		lift(shadow(c, key, x, top, cw, h, 16, 1))
+		local f = rect(c, key, x, top, cw, h, 16, 2, pal[3]); ink(f, 4); lift(f)
 		local face = rect(f, "Face", 0, 0, cw, h - 6, 15, 2); grad(face, pal[1], pal[2]); studs(face, Vector2.new(48, 48), 0.72, 15)
 		rays(f, 84, 92, 190, 3, pal[1]:Lerp(WHITE, 0.4))
-		sticker(f, "Icon", d.art, 84, 92, 140, 4, true)
-		text(f, "Title", d.title, 262, 34, 34, 5)
-		local desc = text(f, "Desc", d.desc, 262, 92, 21, 5); desc.Size = UDim2.fromOffset(0, 58)
-		if d.tag then text(f, "Tag", d.tag, cw - 12, 24, 24, 6, WARN, "right", 6):SetAttribute("Wiggle", 6) end
+		icon(f, "Icon", d, 84, 92, d.art and 140 or 112, 4, true)
+		fitText(f, "Title", d.title, 156, 20, 240, 46, 34, 5)
+		fitText(f, "Desc", d.desc, 156, 72, 240, 62, 21, 5)
+		if d.tag then
+			local pill = rect(f, "Tag", 14, 176, 140, 30, 15, 6, WARN); grad(pill, M.COLOR.red[1], M.COLOR.red[3]); ink(pill, 3)
+			text(pill, "Label", d.tag, 70, 15, 17, 7)
+			pill:SetAttribute("Wiggle", 0)
+		end
 		price(f, 166, 146, 228, 56, d, cfg, 4)
 	end
-	return y + h + 10
+	return y + math.ceil(#list / 2) * (h + gap) + 2
+end
+-- one wide card per exchange: title and rate on the left, x1 / x10 / MAX buttons on the right
+local function trades(c, y, list, cfg, w)
+	local h, gap = 130, 12
+	for i, d in ipairs(list) do
+		local pal = d.color or M.COLOR.gold
+		local top = y + (i - 1) * (h + gap)
+		local key = "Trade" .. (d.id or i)
+		lift(shadow(c, key, 0, top, w, h, 16, 1))
+		local f = rect(c, key, 0, top, w, h, 16, 2, pal[3]); ink(f, 4); lift(f)
+		local face = rect(f, "Face", 0, 0, w, h - 6, 15, 2); grad(face, pal[1], pal[2]); studs(face, Vector2.new(48, 48), 0.72, 15)
+		rays(f, 70, 62, 150, 3, pal[1]:Lerp(WHITE, 0.4))
+		icon(f, "Icon", d, 70, 62, 84, 4, true)
+		fitText(f, "Title", d.title, 124, 22, 210, 44, 32, 5, WHITE, Enum.TextXAlignment.Left)
+		fitText(f, "Rate", d.rate, 124, 70, 210, 34, 21, 5, WHITE, Enum.TextXAlignment.Left)
+		for k, step in ipairs({ { "x1", "1" }, { "x10", "10" }, { "MÁX", "max" } }) do
+			local b = button(f, "Trade" .. step[2], 350 + (k - 1) * 156, 26, 144, 64, 12, M.COLOR.lime, 4, { action = "exchange", offer = d.direction .. ":" .. step[2] })
+			text(b, "Label", step[1], 72, 28, 30, b.ZIndex + 1)
+		end
+	end
+	return y + #list * (h + gap) + 2
+end
+-- gold and gems the player holds, always visible at the top of the shop
+local function wallet(c, y, w)
+	local half = (w - 12) / 2
+	for i, spec in ipairs({ { "Gold", "ORO", "coin", M.COLOR.gold }, { "Gems", "GEMAS", "gem", M.COLOR.green } }) do
+		local chip = rect(c, "Wallet" .. spec[1], (i - 1) * (half + 12), y, half, 52, 14, 2, BLACK); chip.BackgroundTransparency = 0.3; ink(chip, 3)
+		vectorGlyph(chip, "Icon", spec[3], 34, 26, 40, spec[4], 4)
+		text(chip, "Name", spec[2], 66, 26, 20, 4, spec[4][1], "left")
+		text(chip, "Value", "0", half - 16, 26, 28, 4, WHITE, "right")
+	end
+	return y + 64
 end
 
 -- the window every scrolling screen shares
@@ -395,18 +485,39 @@ local function sideTabs(s, tabs, cfg)
 		shadow(s, "Tab" .. t[1], W + 16, 40 + (i - 1) * 82, 142, 68, 14, 2)
 		local b = button(s, "Tab" .. t[1], W + 16, 40 + (i - 1) * 82, 142, 68, 14, t[4], 3)
 		b:SetAttribute("Jump", t[2])
-		sticker(b, "Icon", cfg.tabIcons and cfg.tabIcons[t[1]] or t[3], 71, 28, 66, b.ZIndex + 1)
+		local tabArt = cfg.tabIcons and cfg.tabIcons[t[1]] or t[3]
+		if tabArt then sticker(b, "Icon", tabArt, 71, 28, 66, b.ZIndex + 1)
+		elseif t[5] then vectorGlyph(b, "Icon", t[5], 71, 26, 46, t[4], b.ZIndex + 1) end
 		text(b, "Label", t[1], 71, 32, 24, b.ZIndex + 2)
 	end
 end
 
+-- cfg: featured, crates, bundle, passes (as before) plus wallet = true, potions = { offers }, trades = { exchanges },
+-- noGift = true (no gift button) and labels = { bundles, passes, potions, trades } to rename the sections and their tabs
 function M.shop(parent, cfg)
 	local gui, s, c, cw, scroll = shell(parent, cfg, "FolkShop", "shop", "Shop", M.ART.star)
+	local L = cfg.labels or {}
 	local y, tabs = 0, {}
+	if cfg.wallet then y = wallet(c, y, cw) end
 	if cfg.featured then y = featured(c, y, cw, cfg.featured, cfg); table.insert(tabs, { "Featured", "SecFeatured", cfg.featured.hero, M.COLOR.green }) end
 	if cfg.crates then y = heading(c, "SecCrates", "CRATES", y, cw); y = crates(c, y, cfg.crates, cfg); table.insert(tabs, { "Crates", "SecCrates", cfg.crates[1] and cfg.crates[1].art, M.COLOR.blue }) end
-	if cfg.bundle then y = heading(c, "SecBundles", "BUNDLES", y, cw); y = bundle(c, y, cw, cfg.bundle, cfg); table.insert(tabs, { "Bundles", "SecBundles", cfg.bundle.show and cfg.bundle.show[1], M.COLOR.pink }) end
-	if cfg.passes then y = heading(c, "SecPasses", "PASSES", y, cw); y = passes(c, y, cfg.passes, cfg); table.insert(tabs, { "Passes", "SecPasses", cfg.passes[1] and cfg.passes[1].art, M.COLOR.orange }) end
+	if cfg.bundle then
+		local name = L.bundles or "BUNDLES"
+		y = heading(c, "SecBundles", name, y, cw); y = bundle(c, y, cw, cfg.bundle, cfg)
+		table.insert(tabs, { L.bundles or "Bundles", "SecBundles", cfg.bundle.show and cfg.bundle.show[1] and type(cfg.bundle.show[1]) ~= "table" and cfg.bundle.show[1] or nil, M.COLOR.pink, cfg.bundle.glyph })
+	end
+	if cfg.passes then
+		y = heading(c, "SecPasses", L.passes or "PASSES", y, cw); y = passes(c, y, cfg.passes, cfg)
+		table.insert(tabs, { L.passes or "Passes", "SecPasses", cfg.passes[1] and cfg.passes[1].art, M.COLOR.orange, cfg.passes[1] and cfg.passes[1].glyph })
+	end
+	if cfg.potions then
+		y = heading(c, "SecPotions", L.potions or "POTIONS", y, cw); y = passes(c, y, cfg.potions, cfg)
+		table.insert(tabs, { L.potions or "Potions", "SecPotions", nil, M.COLOR.purple, "potion" })
+	end
+	if cfg.trades then
+		y = heading(c, "SecTrades", L.trades or "EXCHANGE", y, cw); y = trades(c, y, cfg.trades, cfg, cw)
+		table.insert(tabs, { L.trades or "Exchange", "SecTrades", nil, M.COLOR.gold, "coin" })
+	end
 	c.Size = UDim2.fromOffset(cw, y); scroll.CanvasSize = UDim2.fromOffset(0, y + 12)
 	sideTabs(s, tabs, cfg)
 	return gui

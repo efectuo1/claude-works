@@ -51,7 +51,6 @@ if walletFx == nil or rankUpRemote == nil then
 	warn("[FolkHud] no encontré los remotos de economía: la interfaz se muestra, pero sin ganancias en vivo")
 end
 
-local SOON = "Próximamente"
 local WHITE = Color3.new(1, 1, 1)
 
 local function compact(n: number): string
@@ -199,7 +198,7 @@ M.live(rankGui, {
 	end,
 })
 
--- ---------- Tienda: cambio oro <-> gemas. Pases y códigos quedan como "Próximamente" hasta tener sus IDs ----------
+-- ---------- Tienda: paquete, pases de Robux, pociones y cambio oro <-> gemas ----------
 local EXCHANGE_RATE = 200 -- igual que Economy.EXCHANGE.goldPerGem en el servidor
 local EXCHANGE_ERRORS: { [string]: string } = {
 	cantidad_invalida = "La cantidad no es válida",
@@ -211,140 +210,116 @@ local EXCHANGE_ERRORS: { [string]: string } = {
 	demasiadas_peticiones = "Espera un momento y vuelve a probar",
 }
 
+local function palette(name: string?): { Color3 }
+	return (if name ~= nil then M.COLOR[name] else nil) or M.COLOR.amber
+end
+
+-- Imágenes de cada pase (ver UiAssets). Sin ID, la tarjeta dibuja su icono vectorial.
+local PASS_ART: { [string]: string } = {
+	doble_oro = "pase_oro",
+	gemas_x2 = "pase_gemas",
+	suerte_vip = "pase_suerte",
+	suerte_dragon = "pase_suerte",
+	pack_capitan = "pase_pack",
+}
+
+local function findPass(id: string): Shop.GamePass?
+	for _, item in Shop.GAMEPASSES do
+		if item.id == id then
+			return item
+		end
+	end
+	return nil
+end
+
+-- La tienda usa la ventana con secciones del kit. Todo sale de los catálogos compartidos:
+-- Shop (pases y paquete), Potions (pociones) y la tasa de cambio. Aquí solo se presenta.
 local function buildShopWindow(): ScreenGui
-	local W, Hh = 640, 850
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "FolkTienda"
-	gui.ResetOnSpawn = false
-	gui.IgnoreGuiInset = true
-	gui.DisplayOrder = 40
-	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	gui.Enabled = false
-	gui:SetAttribute("FolkStud", "shop")
-	gui:SetAttribute("NeedW", W + 64)
-	gui:SetAttribute("NeedH", Hh + 90)
-	gui.Parent = pg
-
-	local root = H.new("Frame", { Name = "Root", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, Hh) }, gui)
-	H.new("UIScale", { Name = "Fit" }, root)
-	local stage = H.new("Frame", { Name = "Stage", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, root)
-	H.new("UIScale", { Name = "Pop" }, stage)
-
-	H.shadow(stage, "Sombra", 0, 6, W, Hh, 14, 1)
-	local win = H.rect(stage, "Window", 0, 0, W, Hh, 14, 1)
-	H.ink(win, 4)
-	H.studs(win, Vector2.new(50, 46), 0.8, 12, 1)
-	H.text(stage, "Title", "Tienda", W / 2, 0, 50, 8)
-	local close = H.button(stage, "Close", W - 42, -26, 66, 70, 12, M.COLOR.red, 9, { plain = true, action = "close" })
-	H.text(close, "X", "X", 33, 32, 56, 10)
-
-	H.text(stage, "Saldo", "", W / 2, 96, 26, 5)
-
-	-- Pestañas de sección: TODO, CAMBIO, PASES, FRUTAS
-	local tabBtn: { [string]: any } = {}
-	-- Five tabs must fit the 640-unit window; the previous 156px tabs overflowed it.
-	local tabW, tabGap = 106, 7
-	for i, name in { "todo", "cambio", "pases", "frutas", "pociones" } do
-		local x = (W - (5 * tabW + 4 * tabGap)) / 2 + (i - 1) * (tabW + tabGap)
-		local b = H.button(stage, "Tab_" .. name, x, 130, tabW, 46, 12, M.COLOR.purple, 6, { action = "tab", offer = name, lip = 5 })
-		tabBtn[name] = b
-		H.text(b, "Label", string.upper(name), tabW / 2, 23, 17, b.ZIndex + 1)
-	end
-
-	local function exchangeCard(y: number, name: string, title: string, rate: string, pal: { Color3 }, direction: string)
-		local cw = W - 60
-		local card = H.rect(stage, name, 30, y, cw, 150, 16, 2)
-		H.grad(card, pal[1], pal[3])
-		H.ink(card, 4)
-		H.text(card, "Titulo", title, cw / 2, 30, 34, 4)
-		H.text(card, "Tasa", rate, cw / 2, 70, 24, 4)
-		local labels = { "x1", "x10", "MÁX" }
-		local offers = { "1", "10", "max" }
-		local bw, gap = 150, 15
-		for i, label in labels do
-			local x = (cw - (3 * bw + 2 * gap)) / 2 + (i - 1) * (bw + gap)
-			local b = H.button(card, "Cambio" .. offers[i], x, 96, bw, 44, 12, M.COLOR.lime, 5, { action = "exchange", offer = direction .. ":" .. offers[i] })
-			H.text(b, "Label", label, bw / 2, 22, 28, b.ZIndex + 1)
+	local passOffers: { any } = {}
+	local bundleOffer: any = nil
+	for _, item in Shop.GAMEPASSES do
+		if item.includes == nil then
+			table.insert(passOffers, { id = item.id, title = item.title, desc = item.desc, price = item.price, glyph = item.glyph, art = UiAssets.get(PASS_ART[item.id] or ""), color = palette(item.color), tag = item.tag })
+		elseif bundleOffer == nil then
+			local show: { any } = {}
+			for _, includedId in item.includes do
+				local included = findPass(includedId)
+				if included ~= nil then
+					table.insert(show, { glyph = included.glyph or "gem", color = palette(included.color) })
+				end
+			end
+			local percent = Shop.savingsPercent(item)
+			bundleOffer = {
+				id = item.id,
+				title = item.title,
+				price = item.price,
+				old = item.oldPrice,
+				off = if percent > 0 then `-{percent}%` else nil,
+				glyph = item.glyph,
+				show = show,
+				lines = {
+					{ `Los {#show} pases juntos`, WHITE },
+					{ "Tuyos para siempre", WHITE },
+					{ if percent > 0 then `Ahorras el {percent} %` else item.desc, M.COLOR.gold[1] },
+				},
+			}
 		end
 	end
-	exchangeCard(196, "ExOro", "ORO A GEMAS", "200 oro = 1 gema", M.COLOR.gold, "goldToGems")
-	exchangeCard(366, "ExGemas", "GEMAS A ORO", "1 gema = 200 oro", M.COLOR.green, "gemsToGold")
 
-	-- Pociones: se compran con gemas y van a la mochila. Solo se ven en su pestaña.
-	local potionNodes: { any } = {}
-	local function potionCard(y: number, potionId: string, title: string, rate: string, pal: { Color3 })
+	local potionOffers: { any } = {}
+	for index, potionId in { "xp_potion_10", "xp_potion_15" } do
 		local def = Potions[potionId]
-		local price = if def then def.gemPrice else 0
-		local cw = W - 60
-		local card = H.rect(stage, "Pocion_" .. potionId, 30, y, cw, 150, 16, 2)
-		H.grad(card, pal[1], pal[3])
-		H.ink(card, 4)
-		H.text(card, "Titulo", title, cw / 2, 30, 34, 4)
-		H.text(card, "Tasa", rate, cw / 2, 70, 24, 4)
-		local b = H.button(card, "Comprar", (cw - 380) / 2, 96, 380, 44, 12, M.COLOR.lime, 5, { action = "buyPotion", offer = potionId })
-		H.text(b, "Label", "COMPRAR · " .. price .. " gemas", 190, 22, 26, b.ZIndex + 1)
-		table.insert(potionNodes, card)
-	end
-	potionCard(196, "xp_potion_10", "XP x2 · 10 MIN", "Multiplica tu XP mientras dura", M.COLOR.purple)
-	potionCard(366, "xp_potion_15", "XP x2 · 15 MIN", "Multiplica tu XP mientras dura", M.COLOR.blue)
-
-	local secPases = H.text(stage, "SecPases", "PASES", W / 2, 528, 30, 5)
-	local paseNodes: { any } = { secPases }
-	for i, item in Shop.GAMEPASSES do
-		local y = 560 + (i - 1) * 62
-		local row = H.rect(stage, "Pase" .. item.id, 30, y, W - 60, 52, 14, 2)
-		table.insert(paseNodes, row)
-		H.grad(row, M.COLOR.pink[1], M.COLOR.pink[3])
-		H.ink(row, 4)
-		if item.id == "doble_oro" then
-			row:SetAttribute("Glint", true) -- destello dorado del kit: la mejor oferta
-		end
-		H.text(row, "Texto", item.title .. " · " .. item.desc, (W - 60 - 180) / 2, 26, 22, 4)
-		local b = H.button(row, "Comprar", W - 60 - 170, 6, 160, 40, 12, M.COLOR.lime, 5, { action = "pass", offer = item.id })
-		H.text(b, "Label", "R$ " .. item.price, 80, 20, 26, b.ZIndex + 1)
-	end
-	local secCodigos = H.text(stage, "SecCodigos", "CÓDIGOS", W / 2, 766, 30, 5)
-	local codigoSoon = H.text(stage, "CodigosSoon", SOON, W / 2, 804, 26, 5)
-	local codigoNodes: { any } = { secCodigos, codigoSoon }
-	local exchangeCards: { any } = { stage:FindFirstChild("ExOro"), stage:FindFirstChild("ExGemas") }
-	local frutasSoon = H.text(stage, "FrutasSoon", "Frutas y jutsus llegan en una próxima parte", W / 2, 430, 26, 5)
-
-	local function showTab(tab: string)
-		local todo = tab == "todo"
-		local cambio = todo or tab == "cambio"
-		local pases = todo or tab == "pases"
-		for _, n in exchangeCards do n.Visible = cambio end
-		for _, n in paseNodes do n.Visible = pases end
-		for _, n in potionNodes do n.Visible = tab == "pociones" end
-		for _, n in codigoNodes do n.Visible = todo end
-		frutasSoon.Visible = tab == "frutas"
-		for id, b in tabBtn do
-			local label = b:FindFirstChild("Label") :: TextLabel
-			label.Text = if id == tab then "> " .. string.upper(id) .. " <" else string.upper(id)
+		if def ~= nil then
+			local minutes = math.floor(def.durationSeconds / 60)
+			table.insert(potionOffers, {
+				id = potionId,
+				title = `XP x{def.multiplier} · {minutes} MIN`,
+				desc = `Multiplica tu XP x{def.multiplier} durante {minutes} minutos`,
+				priceText = `{def.gemPrice} gemas`,
+				action = "buyPotion",
+				glyph = "potion",
+				art = UiAssets.get("pocion_xp"),
+				color = if index == 1 then M.COLOR.purple else M.COLOR.blue,
+			})
 		end
 	end
+
+	local tradeOffers = {
+		{ id = "oro_gemas", title = "Oro a gemas", rate = `{EXCHANGE_RATE} oro = 1 gema`, glyph = "gem", color = M.COLOR.gold, direction = "goldToGems" },
+		{ id = "gemas_oro", title = "Gemas a oro", rate = `1 gema = {EXCHANGE_RATE} oro`, glyph = "coin", color = M.COLOR.green, direction = "gemsToGold" },
+	}
+
+	local gui = M.shop(pg, {
+		name = "FolkTienda",
+		title = "Tienda",
+		icon = M.ART.shop,
+		wallet = true,
+		noGift = true,
+		labels = { bundles = "PACK", passes = "PASES", potions = "POCIONES", trades = "CAMBIO" },
+		bundle = bundleOffer,
+		passes = passOffers,
+		potions = potionOffers,
+		trades = tradeOffers,
+	})
+	gui.Enabled = false
 
 	M.live(gui, {
+		buy = function(offer: any)
+			local item = findPass(tostring(offer))
+			if item == nil then
+				return
+			end
+			if player:GetAttribute("Pase_" .. item.id) == true then
+				showNotice(item.title, "Ya lo tienes: su efecto está activo.")
+			elseif item.gamePassId == 0 then
+				showNotice(item.title, "Este pase todavía no está a la venta.")
+			else
+				MarketplaceService:PromptGamePassPurchase(player, item.gamePassId)
+			end
+		end,
 		buyPotion = function(offer: any)
 			if buyPotionRemote ~= nil then
 				buyPotionRemote:FireServer({ itemId = tostring(offer) })
-			end
-		end,
-		tab = function(offer: any)
-			showTab(tostring(offer))
-		end,
-		pass = function(offer: any)
-			for _, item in Shop.GAMEPASSES do
-				if item.id == offer then
-					if player:GetAttribute("Pase_" .. item.id) == true then
-						showNotice(item.title, "Ya lo tienes: su efecto está activo.")
-					elseif item.gamePassId == 0 then
-						showNotice(item.title, "Este pase todavía no está a la venta.")
-					else
-						MarketplaceService:PromptGamePassPurchase(player, item.gamePassId)
-					end
-					return
-				end
 			end
 		end,
 		exchange = function(offer: any)
@@ -370,7 +345,6 @@ local function buildShopWindow(): ScreenGui
 			exchangeRemote:FireServer({ direction = direction, amount = amount })
 		end,
 	})
-	showTab("todo")
 	return gui
 end
 
@@ -378,9 +352,6 @@ local shopGui = buildShopWindow()
 
 -- ---------- Raíles de botones ----------
 local screens: { [string]: ScreenGui } = { FolkRango = rankGui, FolkAviso = notice }
-local function addSection(name: string, title: string, body: string?)
-	screens[name] = buildNotice(name, title, body or SOON)
-end
 screens.FolkTienda = shopGui
 
 -- Mochila (kit): el contenido sale del servidor. El kit no se actualiza solo, así que se reconstruye
@@ -668,7 +639,59 @@ local function buildAbilitiesWindow(): ScreenGui
 end
 
 screens.FolkFrutas = buildAbilitiesWindow()
-addSection("FolkInicio", "Inicio", "Bienvenido. Mata zombis para ganar oro y gemas.\nEntra al portal de oleadas cuando quieras un reto.\nAbre la tienda para cambiar oro por gemas.")
+-- Inicio: guía corta de cuatro pasos con lo que el jugador puede hacer ahora mismo.
+local function buildHomeWindow(): ScreenGui
+	local W, HEIGHT = 700, 540
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "FolkInicio"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 40
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.Enabled = false
+	gui:SetAttribute("FolkStud", "home")
+	gui:SetAttribute("NeedW", W + 64)
+	gui:SetAttribute("NeedH", HEIGHT + 90)
+	gui.Parent = pg
+
+	local root = H.new("Frame", { Name = "Root", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, HEIGHT) }, gui)
+	H.new("UIScale", { Name = "Fit" }, root)
+	local stage = H.new("Frame", { Name = "Stage", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, root)
+	H.new("UIScale", { Name = "Pop" }, stage)
+
+	H.shadow(stage, "Sombra", 0, 6, W, HEIGHT, 16, 1)
+	local card = H.rect(stage, "Window", 0, 0, W, HEIGHT, 16, 2)
+	H.grad(card, M.COLOR.pink[1], M.COLOR.pink[3])
+	H.ink(card, 4)
+	H.studs(card, Vector2.new(50, 46), 0.82, 14, 2)
+	H.text(stage, "Title", "BIENVENIDO", W / 2, 42, 48, 7)
+	local close = H.button(stage, "Close", W - 42, -24, 66, 70, 12, M.COLOR.red, 9, { plain = true, action = "close" })
+	H.text(close, "X", "X", 33, 32, 56, 10)
+
+	local steps = {
+		{ glyph = "modes", palette = M.COLOR.purple, title = "1 · Combate", body = "Derrota a los enemigos de la isla para ganar oro, gemas y experiencia." },
+		{ glyph = "upgrade", palette = M.COLOR.lime, title = "2 · Sube de nivel", body = "Al subir de nivel desbloqueas habilidades. Úsalas con las teclas 1 a 4." },
+		{ glyph = "waves", palette = M.COLOR.hudBlue, title = "3 · Oleadas y jefes", body = "Abre MODOS para entrar a oleadas o enfrentarte a un jefe." },
+		{ glyph = "gem", palette = M.COLOR.gold, title = "4 · Tienda", body = "Cambia oro por gemas, compra pociones de XP y mira los pases." },
+	}
+	local cw, ch, gap = 310, 150, 20
+	for index, step in steps do
+		local x = 30 + ((index - 1) % 2) * (cw + gap)
+		local y = 100 + math.floor((index - 1) / 2) * (ch + 18)
+		local tile = H.rect(stage, "Paso" .. index, x, y, cw, ch, 14, 3, Color3.fromRGB(28, 12, 58))
+		H.ink(tile, 3)
+		H.glyph(tile, "Icono", step.glyph, 44, 40, 58, step.palette, 4)
+		H.text(tile, "Titulo", step.title, 88, 38, 24, 6, step.palette[1], "left")
+		Label.box(tile, "Texto", step.body, 14, 76, cw - 28, ch - 88, 18, 6, WHITE, Enum.TextXAlignment.Left)
+	end
+
+	local play = H.button(stage, "Jugar", (W - 300) / 2, 446, 300, 64, 16, M.COLOR.lime, 6, { action = "close", lip = 5 })
+	H.text(play, "Label", "A JUGAR", 150, 31, 34, play.ZIndex + 1)
+	M.live(gui, {})
+	return gui
+end
+
+screens.FolkInicio = buildHomeWindow()
 
 -- Ajustes funcionales de accesibilidad local: no simulan opciones de audio que aún no existen.
 local function buildSettingsWindow(): ScreenGui
@@ -1053,12 +1076,12 @@ local function floatText(x: number, y: number, value: string, color: Color3)
 	end
 end
 
--- Cada fila de pase muestra ACTIVO cuando el jugador ya lo tiene.
+-- Cada tarjeta de pase (y el paquete) muestra ACTIVO cuando el jugador ya lo tiene.
 local function refreshPassLabels()
 	for _, item in Shop.GAMEPASSES do
-		local row = shopGui.Root.Stage:FindFirstChild("Pase" .. item.id)
-		local button = if row then row:FindFirstChild("Comprar") else nil
-		local label = if button then button:FindFirstChild("Label") else nil
+		local card = shopGui:FindFirstChild(if item.includes ~= nil then "Bundle" else "Pass" .. item.id, true)
+		local buy = if card then card:FindFirstChild("Buy") else nil
+		local label = if buy then buy:FindFirstChild("Price") else nil
 		if label ~= nil and label:IsA("TextLabel") then
 			label.Text = if player:GetAttribute("Pase_" .. item.id) == true then "ACTIVO" else "R$ " .. item.price
 		end
@@ -1068,6 +1091,23 @@ for _, item in Shop.GAMEPASSES do
 	player:GetAttributeChangedSignal("Pase_" .. item.id):Connect(refreshPassLabels)
 end
 refreshPassLabels()
+
+-- Oro y gemas dentro de la tienda, con separador de miles.
+local function grouped(n: number): string
+	local text = tostring(math.floor(n))
+	local reversed = text:reverse():gsub("(%d%d%d)", "%1."):reverse()
+	return (reversed:gsub("^%.", ""))
+end
+
+local function refreshShopWallet()
+	for key, attribute in { WalletGold = "Gold", WalletGems = "Gems" } do
+		local chip = shopGui:FindFirstChild(key, true)
+		local value = if chip then chip:FindFirstChild("Value") else nil
+		if value ~= nil and value:IsA("TextLabel") then
+			value.Text = grouped(attributeNumber(attribute))
+		end
+	end
+end
 
 -- ---------- Refresco de datos ----------
 local function refreshProgress()
@@ -1096,7 +1136,7 @@ local function refreshStats()
 	setText(statsCard, "Gems", `Gemas x{rank.gemMult}`)
 	setText(walletCard, "Oro", compact(attributeNumber("Gold")))
 	setText(walletCard, "Gemas", compact(attributeNumber("Gems")))
-	setLabel(shopGui.Root.Stage, "Saldo", `Tienes {math.floor(attributeNumber("Gold"))} oro · {math.floor(attributeNumber("Gems"))} gemas`)
+	refreshShopWallet()
 	if rankGui.Enabled then
 		refreshRankWindow()
 	end

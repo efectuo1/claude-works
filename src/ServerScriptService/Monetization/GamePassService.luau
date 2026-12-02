@@ -30,6 +30,14 @@ function GamePassService.new(ownsOnRobux: (number, number) -> boolean, catalog: 
 		for _, pass in passes do
 			list[pass.id] = pass.gamePassId ~= 0 and ownsOnRobux(userId, pass.gamePassId)
 		end
+		-- Un paquete comprado cuenta como tener cada pase que incluye (su propio perk va vacío).
+		for _, pass in passes do
+			if list[pass.id] and pass.includes ~= nil then
+				for _, includedId in pass.includes do
+					list[includedId] = true
+				end
+			end
+		end
 		owned[userId] = list
 	end
 
