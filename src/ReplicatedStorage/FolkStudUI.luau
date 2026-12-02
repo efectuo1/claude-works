@@ -469,8 +469,12 @@ end
 local function shell(parent, cfg, defaultName, kind, defaultTitle, defaultIcon)
 	local gui, s = screen(parent, cfg.name or defaultName, W + TABW, H, nil, kind)
 	shadow(s, "Window", -2, 4, W + 4, H + 4, 16, 1)
-	local win = rect(s, "Window", 0, 0, W, H, 14, 1); ink(win, 4)
-	studs(win, Vector2.new(50, 46), 0.8, 12, 1)
+	-- Exterior: panel oscuro con degradado violeta, borde interior luminoso y textura de puntos muy suave.
+	local win = rect(s, "Window", 0, 0, W, H, 18, 1); ink(win, 4)
+	grad(win, hex("2A1657"), hex("0C0624"))
+	studs(win, Vector2.new(40, 40), 0.9, 14, 1)
+	local rim = rect(win, "Rim", 8, 8, W - 16, H - 16, 14, 2); rim.BackgroundTransparency = 1
+	new("UIStroke", { Name = "UIStroke", Thickness = 2, Color = hex("8F5BFF"), Transparency = 0.35 }, rim)
 	sticker(s, "Icon", cfg.icon or defaultIcon, 18, -3, 84, 8)
 	text(s, "Title", cfg.title or defaultTitle, 66, -2, 50, 8, WHITE, "left")   -- letters centred on the border line, which is 2 above the frame's top
 	closeButton(s, W - 42, -26)
