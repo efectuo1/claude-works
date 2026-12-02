@@ -9930,29 +9930,7 @@ for k in range(14):
                    random.uniform(230.0, 300.0)))
 
 
-# Sin suelo blanco de nubes: solo islas, nubes y raices gigantes.
-for (px_, py_) in PIERS:
-    cloud_mass(px_, py_, SEA_Z + 6.0, 34.0, n=5)
-
-# cumulos repartidos por el mar, mas grandes hacia el horizonte
-placed_c = 0
-tries = 0
-while placed_c < 80 and tries < 2500:
-    tries += 1
-    a = random.uniform(0.0, TAU)
-    d = random.uniform(250.0, 1450.0)
-    x, y = d * cos(a), d * sin(a)
-    if any(hypot(x - S_["cx"], y - S_["cy"]) < S_["R"] * 1.35 for S_ in SPEC.values()):
-        continue
-    if any(hypot(x - px_, y - py_) < 120.0 for (px_, py_) in PIERS):
-        continue
-    if any(hypot(x - fx, y - fy) < 140.0 for fx, fy, _ in FIXED[:2]):
-        continue
-    big = d > 950.0
-    spread = random.uniform(60.0, 130.0) if big else random.uniform(30.0, 65.0)
-    zc_c = -34.0 + random.uniform(0.0, 14.0) + (random.uniform(10.0, 50.0) if big else 0.0)
-    cloud_mass(x, y, zc_c, spread, n=7 if big else 5)
-    placed_c += 1
+# Sin nubes sueltas en el mar: solo islas, nubes de las islas y raices gigantes.
 
 # -----------------------------------------------------------------------------
 # ARCOIRIS AL FONDO
@@ -13193,8 +13171,8 @@ if False:
 # Escalas aplicadas al mapa completo al integrarlo en el anillo (tamano de
 # referencia: radio ~420 studs de las islas de mision). Son estimaciones y
 # deben ajustarse tras medir la isla en Blender.
-V48_SKY_SCALE = 0.45
-V48_SABA_SCALE = 0.75
+V48_SKY_SCALE = 0.60
+V48_SABA_SCALE = 1.00
 
 
 def _v48_take_over(colls_before, label, scale):
