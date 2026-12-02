@@ -31,6 +31,8 @@ Shop.GAMEPASSES = {
 	{ id = "gemas_x2", title = "Gemas x2", desc = "Doble probabilidad de gemas", price = 499, gamePassId = 0, perk = { gemMult = 2 }, glyph = "gem", color = "green" },
 	{ id = "suerte_vip", title = "Suerte VIP", desc = "+10 % de suerte en objetos", price = 299, gamePassId = 0, perk = { luck = 0.10 }, glyph = "clover", color = "lime" },
 	{ id = "suerte_dragon", title = "Suerte Dragón", desc = "+25 % de suerte en objetos", price = 799, gamePassId = 0, perk = { luck = 0.25 }, glyph = "clover", color = "purple", tag = "ÉPICO" },
+	{ id = "oro_x3", title = "Oro x3", desc = "Triple oro de todos los mobs", price = 799, gamePassId = 0, perk = { goldMult = 3 }, glyph = "coin", color = "orange", tag = "NUEVO" },
+	{ id = "suerte_leyenda", title = "Suerte Leyenda", desc = "+40 % de suerte en objetos", price = 1299, gamePassId = 0, perk = { luck = 0.40 }, glyph = "crown", color = "pink", tag = "LEGENDARIO" },
 	{
 		id = "pack_capitan",
 		title = "Pack del Capitán",

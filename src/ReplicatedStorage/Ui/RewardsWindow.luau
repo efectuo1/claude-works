@@ -142,12 +142,36 @@ function RewardsWindow.build(pg: PlayerGui, options: Options): ScreenGui
 		refresh()
 	end
 
-	-- Dibuja el pane de DIARIO: 7 días, el de hoy resaltado y el botón de reclamar.
+	-- Icono de cada premio: moneda para oro, gema para gemas, poción para pociones y corona para llaves.
+	local ICON_KIND: { [string]: string } = { gold = "coin", gems = "gem", potion = "potion", key = "crown" }
+	local ICON_PAL: { [string]: { Color3 } } = { gold = M.COLOR.gold, gems = M.COLOR.green, potion = M.COLOR.hudPurple, key = M.COLOR.amber }
+
+	local function iconKindOf(reward: any): string
+		if reward.gold ~= nil then
+			return "gold"
+		end
+		if reward.gems ~= nil then
+			return "gems"
+		end
+		if reward.itemId == "llave_dorada" or reward.itemId == "llave_brasa" then
+			return "key"
+		end
+		return "potion"
+	end
+
+	-- Dibuja el pane de DIARIO: banner de racha, 7 días con icono propio, puntos de progreso y el botón.
 	local function renderDaily(s: State)
 		for _, child in daily:GetChildren() do
 			child:Destroy()
 		end
-		H.text(daily, "Racha", `Racha actual: {s.streak} días`, W / 2, 200, 30, 6, WHITE)
+		-- Días ya cogidos en este ciclo: si hoy está reclamado, cuenta el día de hoy también.
+		local done = if s.claimedToday then s.cycleDay else s.cycleDay - 1
+
+		local banner = H.rect(daily, "Banner", W / 2 - 420, 186, 840, 44, 16, 3, M.COLOR.amber[1])
+		H.grad(banner, M.COLOR.amber[1], M.COLOR.amber[2])
+		H.ink(banner, 4)
+		H.text(banner, "Racha", `RACHA: {s.streak} DÍAS  ·  SEMANA {done}/7`, 420, 22, 26, 5)
+
 		local tileW, gap = 124, 12
 		local startX = (W - (7 * tileW + 6 * gap)) / 2
 		for day = 1, 7 do
@@ -159,18 +183,33 @@ function RewardsWindow.build(pg: PlayerGui, options: Options): ScreenGui
 			H.grad(tile, pal[1], pal[2])
 			H.ink(tile, if isToday then 6 else 3, if isToday then WHITE else BLACK)
 			H.text(tile, "Dia", `DÍA {day}`, tileW / 2, 24, 22, 4)
-			local main = if reward.gold ~= nil then `{reward.gold}` elseif reward.gems ~= nil then `{reward.gems}` else "ÍTEM"
-			local caption = if reward.gold ~= nil then "ORO" elseif reward.gems ~= nil then "GEMAS" else ""
-			H.text(tile, "Valor", main, tileW / 2, 90, 40, 4)
-			H.text(tile, "Caption", caption, tileW / 2, 124, 18, 4)
-			-- Si el día trae un objeto, se nombra debajo (el oro y las gemas ya están arriba).
+
+			local kind = iconKindOf(reward)
+			H.glyph(tile, "Icono", ICON_KIND[kind], tileW / 2, 84, 64, ICON_PAL[kind], 4)
+			local amount = if reward.gold ~= nil then `{reward.gold} ORO` elseif reward.gems ~= nil then `{reward.gems} GEMAS` else ""
+			H.text(tile, "Valor", amount, tileW / 2, 138, 20, 4)
+			-- Si el día trae un objeto, se nombra debajo.
 			local itemDef = if reward.itemId ~= nil then Items[reward.itemId] else nil
 			local extra = if itemDef then `{itemDef.displayName} x{reward.quantity or 1}` else ""
-			Label.box(tile, "Extra", extra, 8, 146, tileW - 16, 34, 16, 4)
-			if isToday then
-				H.text(tile, "Hoy", if s.claimedToday then "LISTO" else "HOY", tileW / 2, 186, 20, 5, WHITE)
+			Label.box(tile, "Extra", extra, 8, 150, tileW - 16, 30, 16, 4)
+
+			if day <= done then
+				-- Día ya cogido: se atenúa y dice LISTO.
+				local shade = H.rect(tile, "Hecho", 0, 0, tileW, 200, 16, 5, BLACK)
+				shade.BackgroundTransparency = 0.45
+				H.text(shade, "Listo", "LISTO", tileW / 2, 100, 26, 6, WHITE)
+			elseif isToday then
+				H.text(tile, "Hoy", "HOY", tileW / 2, 190, 18, 5, WHITE)
 			end
 		end
+
+		-- Puntos de la semana: verde = cogido, borde blanco = el de hoy.
+		for day = 1, 7 do
+			local filled = day <= done
+			local dot = H.rect(daily, `Punto_{day}`, W / 2 - 86 + (day - 1) * 26, 452, 16, 16, 8, 3, if filled then M.COLOR.lime[1] else Color3.fromRGB(40, 20, 70))
+			H.ink(dot, 3, if day == s.cycleDay then WHITE else BLACK)
+		end
+
 		local canClaim = not s.claimedToday
 		local label = if canClaim then "RECLAMAR EL REGALO DE HOY" else "YA RECLAMADO · VUELVE MAÑANA"
 		local claimPal = if canClaim then M.COLOR.lime else M.COLOR.purple
