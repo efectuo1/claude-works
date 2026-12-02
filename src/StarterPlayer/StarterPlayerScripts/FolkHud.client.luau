@@ -1161,8 +1161,8 @@ if walletFx ~= nil then
 	end)
 end
 
--- Ventana de modalidades: una tarjeta por modalidad, con su descripción y un botón que lleva a la entrada.
--- La lista de jefes (nivel mínimo y si está bloqueado) viene del servidor al abrirla y al subir de nivel.
+-- Ventana de modalidades: tarjetas diferenciadas para supervivencia y jefes.
+-- La lista y el bloqueo de jefes proceden del servidor; el cliente solo los presenta.
 local goToModeRemote = if remotes then remotes:FindFirstChild("GoToMode") :: RemoteEvent? else nil
 local bossList = if remotes then remotes:FindFirstChild("BossList") :: RemoteFunction? else nil
 
@@ -1189,38 +1189,85 @@ local function buildModesWindow(): ScreenGui
 	local win = H.rect(stage, "Window", 0, 0, W, Hh, 14, 1)
 	H.ink(win, 4)
 	H.studs(win, Vector2.new(50, 46), 0.8, 12, 1)
-	H.text(stage, "Title", "Modalidades", W / 2, 0, 50, 8)
+	-- El título queda dentro del lienzo; el anterior estaba centrado en Y=0 y se cortaba.
+	H.text(stage, "Title", "MODALIDADES", W / 2, 43, 46, 8)
 	local close = H.button(stage, "Close", W - 42, -26, 66, 70, 12, M.COLOR.red, 9, { plain = true, action = "close" })
 	H.text(close, "X", "X", 33, 32, 56, 10)
 
 	local cardW = (W - 90) / 2
-	local function modeCard(id: string, x: number, pal: { Color3 }, heading: string, body: string, offer: string): TextLabel
+	local function modeCard(
+		id: string,
+		x: number,
+		pal: { Color3 },
+		heading: string,
+		glyph: string,
+		tag: string,
+		body: string,
+		offer: string,
+		buttonText: string
+	): (TextLabel, TextLabel)
 		local card = H.rect(stage, id, x, 110, cardW, 470, 16, 2)
 		H.grad(card, pal[1], pal[3])
 		H.ink(card, 4)
-		H.text(card, "Titulo", heading, cardW / 2, 46, 44, 5)
-		local text = Label.box(card, "Body", body, 20, 196, cardW - 40, 170, 24, 5)
-		local btn = H.button(card, "Ir", (cardW - 320) / 2, 390, 320, 60, 16, M.COLOR.lime, 5, { action = "go", offer = offer })
-		H.text(btn, "Label", "IR A LA ENTRADA", 160, 30, 30, btn.ZIndex + 1)
-		return text :: TextLabel
+		H.text(card, "Titulo", heading, cardW / 2, 38, 38, 5)
+
+		-- Emblema vectorial grande: no depende de imágenes externas ni de IDs de Creator Store.
+		local emblem = H.rect(card, "Emblem", cardW / 2 - 62, 82, 124, 124, 62, 3, Color3.fromRGB(20, 10, 35))
+		emblem.BackgroundTransparency = 0.16
+		H.ink(emblem, 3, WHITE)
+		H.glyph(emblem, "Glyph", glyph, 62, 62, 86, pal, 6)
+
+		local ribbon = H.rect(card, "Tag", cardW / 2 - 158, 220, 316, 34, 14, 4, Color3.fromRGB(12, 8, 24))
+		ribbon.BackgroundTransparency = 0.12
+		H.ink(ribbon, 2, pal[1])
+		H.text(ribbon, "Label", tag, 158, 17, 16, 6, WHITE)
+
+		local bodyLabel = Label.box(card, "Body", body, 24, 263, cardW - 48, 108, 19, 5, WHITE)
+		local statusLabel = H.text(card, "Status", "", cardW / 2, 381, 17, 6, WHITE)
+		local btn = H.button(card, "Ir", (cardW - 320) / 2, 398, 320, 60, 16, pal, 5, { action = "go", offer = offer, lip = 5 })
+		H.text(btn, "Label", buttonText, 160, 30, 25, btn.ZIndex + 1)
+		return bodyLabel :: TextLabel, statusLabel :: TextLabel
 	end
 
-	local oleadasBody = table.concat({
-		"20 oleadas contra mobs que crecen cada ronda.",
-		"",
-		"Llegas a la arena y eliges dificultad",
-		"en los pads verdes del lobby.",
-		"",
-		"Hasta 4 jugadores · sin requisito",
+	local waveBody = table.concat({
+		"Resiste 20 oleadas de enemigos cada vez más fuertes.",
+		"Entra por el portal verde y elige la dificultad en la arena.",
 	}, "\n")
-	modeCard("Oleadas", 30, M.COLOR.lime, "OLEADAS", oleadasBody, "wave")
-	modeCard("Jefes", 60 + cardW, M.COLOR.red, "JEFES", "Cargando jefes...", "boss")
+	local _, waveStatus = modeCard(
+		"Oleadas",
+		30,
+		M.COLOR.lime,
+		"OLEADAS",
+		"waves",
+		"SUPERVIVENCIA · 20 OLEADAS",
+		waveBody,
+		"wave",
+		"IR A OLEADAS"
+	)
+	waveStatus.Text = "HASTA 4 JUGADORES · SIN REQUISITO"
+
+	local _, bossStatus = modeCard(
+		"Jefes",
+		60 + cardW,
+		M.COLOR.red,
+		"JEFES",
+		"boss",
+		"RETO DE JEFES · GRUPO DE 4",
+		"Consultando los jefes disponibles...",
+		"boss",
+		"IR A JEFES"
+	)
+	bossStatus.Text = "CARGANDO LISTA..."
 
 	M.live(gui, {
 		go = function(offer: any)
-			if goToModeRemote ~= nil then
-				goToModeRemote:FireServer({ mode = tostring(offer) })
+			if goToModeRemote == nil then
+				showNotice("Modalidad no disponible", "El servidor todavía no ha publicado la entrada de esta modalidad.")
+				return
 			end
+			goToModeRemote:FireServer({ mode = tostring(offer) })
+			-- La entrada la resuelve el servidor; cerrar el panel deja visible la arena y los avisos.
+			M.show(gui, false)
 		end,
 	})
 	return gui
@@ -1229,40 +1276,99 @@ end
 local modesGui = buildModesWindow()
 screens.FolkModos = modesGui
 local refreshModesWindow: () -> ()
+local bossRefreshInFlight = false
+local bossRefreshQueued = false
+
 refreshModesWindow = function()
-	local lines = { "Entrada: pads rojos en la sala de jefes.", "Hasta 4 jugadores.", "" }
-	local okList, list = false, nil
-	if bossList ~= nil then
-		local remote = bossList :: RemoteFunction
-		okList, list = pcall(function()
-			return remote:InvokeServer()
-		end)
+	if not modesGui.Enabled then
+		return
 	end
-	if okList and type(list) == "table" and #list > 0 then
-		for _, boss in list do
-			local state = if boss.locked then `nivel {boss.minLevel} · bloqueado` else "disponible"
-			table.insert(lines, `{boss.name}: {state}`)
+	if bossRefreshInFlight then
+		bossRefreshQueued = true
+		return
+	end
+
+	bossRefreshInFlight = true
+	repeat
+		bossRefreshQueued = false
+		local okList, list = false, nil
+		if bossList ~= nil then
+			local remote = bossList :: RemoteFunction
+			okList, list = pcall(function()
+				return remote:InvokeServer()
+			end)
 		end
-	else
-		table.insert(lines, "No hay jefes disponibles ahora.")
-	end
-	table.insert(lines, "")
-	table.insert(lines, `Tu nivel: {attributeNumber("Level")}`)
-	local jefes = modesGui:FindFirstChild("Jefes", true)
-	local body = if jefes then jefes:FindFirstChild("Body") else nil
-	if body ~= nil and body:IsA("TextLabel") then
-		body.Text = table.concat(lines, "\n")
-	end
+
+		if modesGui.Enabled then
+			local currentLevel = math.max(1, math.floor(attributeNumber("Level")))
+			local bossCard = modesGui:FindFirstChild("Jefes", true)
+			local body = if bossCard then bossCard:FindFirstChild("Body") else nil
+			local status = if bossCard then bossCard:FindFirstChild("Status") else nil
+			local rows: { { name: string, minLevel: number, locked: boolean } } = {}
+			if okList and type(list) == "table" then
+				for _, boss in list do
+					if type(boss) == "table" then
+						local name = if type(boss.name) == "string" then boss.name elseif type(boss.id) == "string" then boss.id else "Jefe"
+						local minLevel = math.max(1, math.floor(tonumber(boss.minLevel) or 1))
+						local locked = boss.locked == true or currentLevel < minLevel
+						table.insert(rows, { name = name, minLevel = minLevel, locked = locked })
+					end
+				end
+				table.sort(rows, function(a, b)
+					if a.minLevel ~= b.minLevel then
+						return a.minLevel < b.minLevel
+					end
+					return a.name < b.name
+				end)
+			end
+
+			if body ~= nil and body:IsA("TextLabel") then
+				if not okList then
+					body.Text = "No se pudo consultar la lista. Vuelve a abrir esta pantalla para intentarlo de nuevo."
+				elseif #rows == 0 then
+					body.Text = "No hay jefes configurados en este momento."
+				else
+					local lines = {}
+					for _, boss in rows do
+						local state = if boss.locked then "bloqueado" else "disponible"
+						local levelText = if boss.locked then " · nivel " .. tostring(boss.minLevel) else ""
+						table.insert(lines, boss.name .. " · " .. state .. levelText)
+					end
+					body.Text = table.concat(lines, "\n")
+				end
+			end
+
+			if status ~= nil and status:IsA("TextLabel") then
+				local unlocked = 0
+				for _, boss in rows do
+					if not boss.locked then unlocked += 1 end
+				end
+				if not okList then
+					status.Text = "NO SE PUDO CARGAR LA LISTA"
+					status.TextColor3 = M.COLOR.amber[1]
+				elseif #rows == 0 then
+					status.Text = "SIN JEFES CONFIGURADOS"
+					status.TextColor3 = WHITE
+				else
+					status.Text = string.format("%d/%d DISPONIBLES · NIVEL %d", unlocked, #rows, currentLevel)
+					status.TextColor3 = if unlocked > 0 then M.COLOR.lime[1] else M.COLOR.amber[1]
+				end
+			end
+		end
+	until not bossRefreshQueued or not modesGui.Enabled
+	bossRefreshInFlight = false
 end
+
 modesGui:GetPropertyChangedSignal("Enabled"):Connect(function()
 	if modesGui.Enabled then
 		task.spawn(refreshModesWindow)
 	end
 end)
 player:GetAttributeChangedSignal("Level"):Connect(function()
-	task.spawn(refreshModesWindow)
+	if modesGui.Enabled then
+		task.spawn(refreshModesWindow)
+	end
 end)
-task.spawn(refreshModesWindow)
 
 -- Oleadas y jefes comparten el canal WaveFx. Los mensajes de jefe llevan el campo "boss".
 local WAVE_ERRORS: { [string]: string } = {

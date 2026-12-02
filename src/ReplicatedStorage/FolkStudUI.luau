@@ -163,6 +163,29 @@ local function vectorGlyph(parent, name, kind, cx, cy, size, palette, z)
 		strokeLine("GuardB", 39, 12, 54, 27, 5, main)
 		part("HiltA", 10, 55, 10, 10, accent, 45, 3)
 		part("HiltB", 54, 9, 10, 10, WHITE, 45, 3)
+	elseif kind == "waves" then
+		-- Tres oleajes compactos: se distinguen incluso cuando el icono se reduce en el HUD.
+		for row = 0, 2 do
+			local y = 20 + row * 13
+			strokeLine("Wave" .. row .. "A", 9, y + 4, 21, y - 3, 5, WHITE)
+			strokeLine("Wave" .. row .. "B", 21, y - 3, 34, y + 4, 5, accent)
+			strokeLine("Wave" .. row .. "C", 34, y + 4, 48, y - 3, 5, WHITE)
+		end
+		part("WaveSpark", 53, 12, 6, 6, M.COLOR.gold[1], 45, 3, false)
+	elseif kind == "boss" then
+		-- Máscara de criatura con cuernos y ojos brillantes para identificar el reto de jefes.
+		strokeLine("HornLeftOuter", 17, 27, 8, 11, 6, WHITE)
+		strokeLine("HornLeftInner", 8, 11, 22, 20, 5, accent)
+		strokeLine("HornRightOuter", 47, 27, 56, 11, 6, WHITE)
+		strokeLine("HornRightInner", 56, 11, 42, 20, 5, accent)
+		part("BossFace", 32, 37, 39, 39, main, 0, 10)
+		part("BossBrowLeft", 23, 28, 12, 5, accent, -18, 3)
+		part("BossBrowRight", 41, 28, 12, 5, accent, 18, 3)
+		part("BossEyeLeft", 23, 37, 7, 9, WHITE, 0, 3)
+		part("BossEyeRight", 41, 37, 7, 9, WHITE, 0, 3)
+		part("BossMouth", 32, 52, 18, 5, BLACK, 0, 2, false)
+		strokeLine("BossFangLeft", 27, 48, 30, 54, 2.5, WHITE)
+		strokeLine("BossFangRight", 37, 54, 40, 48, 2.5, WHITE)
 	elseif kind == "home" then
 		strokeLine("RoofLeft", 8, 31, 32, 10, 6, WHITE)
 		strokeLine("RoofRight", 32, 10, 56, 31, 6, WHITE)
