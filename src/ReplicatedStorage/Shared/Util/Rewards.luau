@@ -50,7 +50,7 @@ end
 -- Parte de un jugador en una muerte. Con pool (el oro ya tirado), su oro es su participación
 -- del pool escalada por su rango. Sin pool, tira su propio oro, como antes.
 -- share: participación del jugador (1 si lo mató solo). Escala también la probabilidad de gema.
--- perks: efectos de sus pases (oro x2, gemas x2). Opcional.
+-- perks: efectos de pases, pociones y mejoras (oro, gemas). Opcional. La probabilidad de gema tiene tope (Economy.GEM_CHANCE_CAP).
 function Rewards.rollMob(mobId: string, rank: RankDef, rng: Random, share: number?, pool: number?, perks: Perks.Perks?): Grant
 	local entry: Economy.MobReward? = Economy.MOBS[mobId]
 	if entry == nil then
@@ -64,17 +64,18 @@ function Rewards.rollMob(mobId: string, rank: RankDef, rng: Random, share: numbe
 	else
 		gold = round(rng:NextNumber(entry.goldMin, entry.goldMax) * rank.goldMult * boost.goldMult)
 	end
-	local gemChance = entry.gemChance * rank.gemMult * part * boost.gemMult
+	local gemChance = math.min(entry.gemChance * rank.gemMult * part * boost.gemMult, Economy.GEM_CHANCE_CAP)
 	local gems = if rng:NextNumber() < gemChance then 1 else 0
 	return { gold = gold, gems = gems }
 end
 
--- Jefe: oro en rango y al menos una gema garantizada.
-function Rewards.rollBoss(rank: RankDef, rng: Random): Grant
+-- Jefe: oro en rango y al menos una gema garantizada. perks.bossMult (pase Botín de Jefes) multiplica ambos.
+function Rewards.rollBoss(rank: RankDef, rng: Random, perks: Perks.Perks?): Grant
 	local boss = Economy.BOSS
-	local gold = round(rng:NextNumber(boss.goldMin, boss.goldMax) * rank.goldMult)
-	local gems = math.max(boss.gems, math.floor(boss.gems * rank.gemMult))
-	return { gold = gold, gems = gems }
+	local mult = if perks ~= nil then perks.bossMult else 1
+	local gold = round(rng:NextNumber(boss.goldMin, boss.goldMax) * rank.goldMult * mult)
+	local gems = math.max(boss.gems, math.floor(boss.gems * rank.gemMult)) * mult
+	return { gold = gold, gems = round(gems) }
 end
 
 -- Misión: recompensa fija multiplicada por el rango. Una misión sin datos no da nada.
@@ -111,8 +112,15 @@ function Rewards.exchange(direction: string, amount: number, balance: Balance): 
 	return Result.err("direccion_invalida")
 end
 
+-- Coste real de llegar a un rango: el de la tabla menos el descuento (0.25 = 25 %), redondeado.
+-- El servidor cobra con esta función y el cliente la usa para mostrar el mismo precio.
+function Rewards.rankCost(target: RankDef, discount: number?): Ranks.Cost
+	local keep = 1 - math.clamp(discount or 0, 0, Perks.DISCOUNT_CAP)
+	return { gold = round(target.cost.gold * keep), gems = round(target.cost.gems * keep) }
+end
+
 -- Solo valida: no descuenta nada. Quien aplica el coste es el monedero.
-function Rewards.canRankUp(level: number, gold: number, gems: number, rankId: string): Result.Result<RankDef>
+function Rewards.canRankUp(level: number, gold: number, gems: number, rankId: string, discount: number?): Result.Result<RankDef>
 	local target = Rewards.nextRank(rankId)
 	if target == nil then
 		return Result.err("rango_maximo")
@@ -120,10 +128,11 @@ function Rewards.canRankUp(level: number, gold: number, gems: number, rankId: st
 	if level < target.minLevel then
 		return Result.err("nivel_insuficiente")
 	end
-	if gold < target.cost.gold then
+	local cost = Rewards.rankCost(target, discount)
+	if gold < cost.gold then
 		return Result.err("oro_insuficiente")
 	end
-	if gems < target.cost.gems then
+	if gems < cost.gems then
 		return Result.err("gemas_insuficientes")
 	end
 	return Result.ok(target)

@@ -11,6 +11,7 @@
 	- v4: oro, gemas y rango. Los perfiles antiguos empiezan con 0 y rango novato.
 	- v5: pociones activas y en cola (segundos restantes). Los perfiles antiguos empiezan sin pociones.
 	- v6: regalo diario (último día reclamado y racha). Los perfiles antiguos empiezan sin racha.
+	- v7: mejoras permanentes (nivel de cada una, comprado con oro o gemas). Los perfiles antiguos empiezan sin mejoras.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -39,9 +40,10 @@ export type ProfileData = {
 	rank: string,
 	potions: { SavedPotion },
 	daily: { lastDay: number, streak: number },
+	upgrades: { [string]: number },
 }
 
-local CURRENT_VERSION = 6
+local CURRENT_VERSION = 7
 local CONTENT_VERSION = 1
 
 -- MIGRATIONS[v] convierte datos de la versión v a v + 1. Nunca se editan migraciones ya publicadas.
@@ -95,6 +97,15 @@ local MIGRATIONS: { [number]: (raw: { [string]: unknown }) -> { [string]: unknow
 		out.daily = { lastDay = 0, streak = 0 }
 		return out
 	end,
+	[6] = function(raw)
+		local out: { [string]: unknown } = {}
+		for key, value in raw do
+			out[key] = value
+		end
+		out.schemaVersion = 7
+		out.upgrades = {}
+		return out
+	end,
 }
 
 local ProfileSchema = {}
@@ -115,6 +126,7 @@ function ProfileSchema.defaults(): ProfileData
 		rank = "novato",
 		potions = {},
 		daily = { lastDay = 0, streak = 0 },
+		upgrades = {},
 	}
 end
 
@@ -242,6 +254,21 @@ function ProfileSchema.validate(raw: unknown): Result.Result<ProfileData>
 		return Result.err("profile_corrupt")
 	end
 
+	local rawUpgrades = data.upgrades
+	if type(rawUpgrades) ~= "table" then
+		return Result.err("profile_corrupt")
+	end
+	local upgrades: { [string]: number } = {}
+	for upgradeId, level in (rawUpgrades :: { [unknown]: unknown }) do
+		if type(upgradeId) ~= "string" or #upgradeId == 0 then
+			return Result.err("profile_corrupt")
+		end
+		if type(level) ~= "number" or level % 1 ~= 0 or level < 1 then
+			return Result.err("profile_corrupt")
+		end
+		upgrades[upgradeId] = level
+	end
+
 	return Result.ok({
 		schemaVersion = CURRENT_VERSION,
 		contentVersion = contentVersion,
@@ -254,6 +281,7 @@ function ProfileSchema.validate(raw: unknown): Result.Result<ProfileData>
 		rank = rank,
 		potions = potions,
 		daily = { lastDay = lastDay, streak = streak },
+		upgrades = upgrades,
 	})
 end
 

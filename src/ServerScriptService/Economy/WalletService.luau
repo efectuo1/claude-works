@@ -48,12 +48,13 @@ function WalletService.new(deps: Dependencies)
 	end
 
 	-- Recompensa de jefe (p. ej. victoria en oleadas): oro en rango y gemas garantizadas.
+	-- El pase Botín de Jefes (perks.bossMult) multiplica las dos.
 	function service.rewardBoss(userId: number): Result.Result<Rewards.Grant>
 		local data = deps.getProfile(userId)
 		if data == nil then
 			return Result.err("profile_not_loaded")
 		end
-		local grant = Rewards.rollBoss(Rewards.rankOrDefault(data.rank), deps.rng)
+		local grant = Rewards.rollBoss(Rewards.rankOrDefault(data.rank), deps.rng, deps.perksFor(userId))
 		return apply(userId, grant, "boss")
 	end
 
@@ -67,18 +68,21 @@ function WalletService.new(deps: Dependencies)
 	end
 
 	-- Valida primero y descuenta después: sin hilos, así que la operación es atómica.
+	-- El descuento de rango (pase o mejora) sale de los efectos del jugador; el cliente muestra el mismo precio.
 	function service.rankUp(userId: number): Result.Result<string>
 		local data = deps.getProfile(userId)
 		if data == nil then
 			return Result.err("profile_not_loaded")
 		end
-		local check = Rewards.canRankUp(data.level, data.gold, data.gems, data.rank)
+		local discount = deps.perksFor(userId).rankDiscount
+		local check = Rewards.canRankUp(data.level, data.gold, data.gems, data.rank, discount)
 		if not check.ok then
 			return Result.err(check.error)
 		end
 		local target = check.value
-		data.gold -= target.cost.gold
-		data.gems -= target.cost.gems
+		local cost = Rewards.rankCost(target, discount)
+		data.gold -= cost.gold
+		data.gems -= cost.gems
 		data.rank = target.id
 		deps.onChanged(userId, data)
 		return Result.ok(target.id)
@@ -102,6 +106,23 @@ function WalletService.new(deps: Dependencies)
 			return Result.err("gemas_insuficientes")
 		end
 		data.gems -= gems
+		deps.onChanged(userId, data)
+		return Result.ok(true)
+	end
+
+	-- Gasta oro (p. ej. compra de pociones básicas). No toca nada si no alcanza.
+	function service.spendGold(userId: number, gold: number): Result.Result<boolean>
+		local data = deps.getProfile(userId)
+		if data == nil then
+			return Result.err("profile_not_loaded")
+		end
+		if gold < 1 or gold % 1 ~= 0 then
+			return Result.err("cantidad_invalida")
+		end
+		if data.gold < gold then
+			return Result.err("oro_insuficiente")
+		end
+		data.gold -= gold
 		deps.onChanged(userId, data)
 		return Result.ok(true)
 	end

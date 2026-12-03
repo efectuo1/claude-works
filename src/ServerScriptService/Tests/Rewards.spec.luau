@@ -7,6 +7,7 @@ local Economy = require(Shared.Definitions.Economy)
 local Perks = require(Shared.Util.Perks)
 local Shop = require(Shared.Definitions.Shop)
 local Ranks = require(Shared.Definitions.Ranks)
+local Progression = require(Shared.Util.Progression)
 local TestHarness = require(ServerScriptService.Tests.TestHarness)
 local expect = TestHarness.expect
 
@@ -161,8 +162,80 @@ return {
 			end,
 
 			["el rango máximo no tiene siguiente"] = function()
-				local result = Rewards.canRankUp(999, 1e9, 1e9, "leyenda")
-				expect(not result.ok and result.error == "rango_maximo", "leyenda es el máximo")
+				local last = Ranks[#Ranks]
+				local result = Rewards.canRankUp(999, 1e9, 1e9, last.id)
+				expect(not result.ok and result.error == "rango_maximo", `{last.id} es el máximo`)
+			end,
+
+			["los rangos tienen ids distintos"] = function()
+				local seen: { [string]: boolean } = {}
+				for _, rank in Ranks do
+					expect(not seen[rank.id], `id repetido: {rank.id}`)
+					seen[rank.id] = true
+				end
+			end,
+
+			["todos los rangos se pueden alcanzar con el nivel máximo"] = function()
+				-- Con MAX_LEVEL 30, Maestro (35) y Leyenda (50) eran imposibles.
+				for _, rank in Ranks do
+					expect(rank.minLevel <= Progression.MAX_LEVEL, `{rank.id} pide nivel {rank.minLevel} y el tope es {Progression.MAX_LEVEL}`)
+				end
+			end,
+
+			["cada rango nuevo conserva los cinco originales en su orden"] = function()
+				local order = {}
+				for _, rank in Ranks do
+					table.insert(order, rank.id)
+				end
+				local expected = { "novato", "aprendiz", "guerrero", "maestro", "leyenda" }
+				local position = 0
+				for _, id in expected do
+					local found = table.find(order, id)
+					expect(found ~= nil and found > position, `{id} debe seguir en su orden`)
+					position = found or position
+				end
+			end,
+
+			["el descuento rebaja el coste del rango y se redondea"] = function()
+				local guerrero = Rewards.rankOrDefault("guerrero")
+				local cost = Rewards.rankCost(guerrero, 0.25)
+				expect(cost.gold == 1500, `el oro debe ser 1500 y es {cost.gold}`)
+				expect(cost.gems == 8, `las gemas deben ser 8 y son {cost.gems}`)
+				local plain = Rewards.rankCost(guerrero, nil)
+				expect(plain.gold == 2000 and plain.gems == 10, "sin descuento el coste es el de la tabla")
+			end,
+
+			["el descuento de rango tiene tope"] = function()
+				local cost = Rewards.rankCost(Rewards.rankOrDefault("guerrero"), 0.9)
+				expect(cost.gold == 1000 and cost.gems == 5, `con tope del 50 % debe costar 1000 y 5 y cuesta {cost.gold} y {cost.gems}`)
+			end,
+
+			["con descuento se puede subir con menos oro"] = function()
+				local without = Rewards.canRankUp(20, 1500, 8, "aprendiz")
+				expect(not without.ok and without.error == "oro_insuficiente", "sin descuento faltan 500 de oro")
+				local with = Rewards.canRankUp(20, 1500, 8, "aprendiz", 0.25)
+				expect(with.ok and with.value.id == "guerrero", "con 25 % de descuento alcanza")
+			end,
+
+			["el pase de jefes multiplica el oro y las gemas del jefe"] = function()
+				local rank = Rewards.rankOrDefault("novato")
+				local base = Rewards.rollBoss(rank, Random.new(5))
+				local boosted = Rewards.rollBoss(rank, Random.new(5), Perks.combine({ { bossMult = 2 } }))
+				expect(boosted.gems == base.gems * 2, `las gemas deben duplicarse: {base.gems} y {boosted.gems}`)
+				expect(boosted.gold >= base.gold * 2 - 1, `el oro debe casi duplicarse: {base.gold} y {boosted.gold}`)
+			end,
+
+			["la probabilidad de gema tiene tope aunque haya muchos multiplicadores"] = function()
+				local perks = Perks.combine({ { gemMult = 100 } })
+				local rank = Rewards.rankOrDefault("leyenda")
+				local rng = Random.new(9)
+				local gems = 0
+				local tries = 4000
+				for _ = 1, tries do
+					gems += Rewards.rollMob("ash_brute", rank, rng, 1, nil, perks).gems
+				end
+				local fraction = gems / tries
+				expect(fraction <= 0.55 and fraction >= 0.45, `con tope de {Economy.GEM_CHANCE_CAP} debe salir cerca de la mitad y sale {fraction}`)
 			end,
 		})
 	end,

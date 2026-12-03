@@ -38,6 +38,10 @@ local suiteNames = {
 	"ModeLayout.spec",
 	"DailyReward.spec",
 	"PlaytimeRewards.spec",
+	"Perks.spec",
+	"Upgrades.spec",
+	"PotionService.spec",
+	"Catalogs.spec",
 }
 
 local tests = ServerScriptService:WaitForChild("Tests")

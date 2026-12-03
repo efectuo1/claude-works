@@ -10,6 +10,7 @@ local XP_10 = { kind = "xp", multiplier = 2, durationSeconds = 600 }
 local XP_15 = { kind = "xp", multiplier = 2, durationSeconds = 900 }
 local OTHER_KIND = { kind = "fruta", multiplier = 3, durationSeconds = 300 }
 local LUCK = { kind = "luck", multiplier = 1.5, durationSeconds = 300 }
+local XP_MEGA = { kind = "xp", multiplier = 3, durationSeconds = 600 }
 
 return {
 	run = function(): boolean
@@ -85,6 +86,34 @@ return {
 				PotionTimer.use(state, 0, XP_10)
 				PotionTimer.restore(state, 0, {})
 				expect(PotionTimer.multiplier(state, 0) == 1, "sin datos no debe haber poción activa")
+			end,
+
+			["el mismo tipo con otro valor no se suma: espera en cola"] = function()
+				-- Si se sumara, una poción x2 alargaría una Mega x3 ya activa a precio de x3.
+				local state = PotionTimer.new()
+				PotionTimer.use(state, 0, XP_MEGA)
+				PotionTimer.use(state, 10, XP_15)
+				expect(PotionTimer.queued(state) == 1, "la x2 debe esperar en cola")
+				expect(PotionTimer.endsAt(state, 10) == 600, "la Mega no se alarga")
+				expect(PotionTimer.multiplier(state, 700) == 2, "tras la Mega empieza la x2")
+				expect(PotionTimer.multiplier(state, 1501) == 1, "la x2 dura 900 s desde los 600")
+			end,
+
+			["effect solo cuenta si la poción activa es de ese tipo"] = function()
+				local state = PotionTimer.new()
+				PotionTimer.use(state, 0, XP_10)
+				expect(PotionTimer.effect(state, 5, "xp") == 2, "XP activa da x2")
+				expect(PotionTimer.effect(state, 5, "gold") == 1, "el oro no cambia con una poción de XP")
+				expect(PotionTimer.effect(state, 700, "xp") == 1, "caducada vuelve a 1")
+			end,
+
+			["active devuelve la poción vigente o nil"] = function()
+				local state = PotionTimer.new()
+				expect(PotionTimer.active(state, 0) == nil, "sin pociones no hay activa")
+				PotionTimer.use(state, 0, LUCK)
+				local active = PotionTimer.active(state, 1)
+				expect(active ~= nil and active.kind == "luck" and active.endsAt == 300, "debe ser la de suerte hasta los 300 s")
+				expect(PotionTimer.active(state, 301) == nil, "tras acabar no hay activa")
 			end,
 
 			["advance no cambia nada antes de tiempo"] = function()

@@ -15,8 +15,16 @@ local Items: { [string]: Types.ItemDef } = {
 	fruit_ember_moon = { id = "fruit_ember_moon", displayName = "Fruta Luna de Brasa", rarity = "Epic", category = "fruta", maxStack = 1 },
 
 	-- Pociones: se usan desde el inventario.
+	xp_potion_5 = { id = "xp_potion_5", displayName = "Poción de XP (5 min)", rarity = "Common", category = "pocion", maxStack = 99 },
 	xp_potion_10 = { id = "xp_potion_10", displayName = "Poción de XP (10 min)", rarity = "Rare", category = "pocion", maxStack = 99 },
 	xp_potion_15 = { id = "xp_potion_15", displayName = "Poción de XP (15 min)", rarity = "Rare", category = "pocion", maxStack = 99 },
+	xp_potion_mega = { id = "xp_potion_mega", displayName = "Poción de XP Mega (10 min)", rarity = "Epic", category = "pocion", maxStack = 99 },
+	gold_potion_10 = { id = "gold_potion_10", displayName = "Poción de Oro (10 min)", rarity = "Rare", category = "pocion", maxStack = 99 },
+	gold_potion_30 = { id = "gold_potion_30", displayName = "Poción de Oro (30 min)", rarity = "Epic", category = "pocion", maxStack = 99 },
+	gem_potion_10 = { id = "gem_potion_10", displayName = "Poción de Gemas (10 min)", rarity = "Epic", category = "pocion", maxStack = 99 },
+	luck_potion_5 = { id = "luck_potion_5", displayName = "Poción de Suerte (5 min)", rarity = "Common", category = "pocion", maxStack = 99 },
+	luck_potion_10 = { id = "luck_potion_10", displayName = "Poción de Suerte (10 min)", rarity = "Rare", category = "pocion", maxStack = 99 },
+	luck_potion_30 = { id = "luck_potion_30", displayName = "Poción de Suerte (30 min)", rarity = "Epic", category = "pocion", maxStack = 99 },
 
 	-- Llaves: abren cofres y accesos (todavía sin uso; se entregan por premios).
 	llave_dorada = { id = "llave_dorada", displayName = "Llave Dorada", rarity = "Rare", category = "llave", maxStack = 20 },

@@ -41,6 +41,11 @@ local WalletService = require(ServerScriptService.Economy.WalletService)
 local PotionService = require(ServerScriptService.Potions.PotionService)
 local Potions = require(Shared.Definitions.Potions)
 local Rewards = require(ReplicatedStorage.Shared.Util.Rewards)
+local Perks = require(ReplicatedStorage.Shared.Util.Perks)
+local PotionInfo = require(ReplicatedStorage.Shared.Util.PotionInfo)
+local UpgradeRules = require(ReplicatedStorage.Shared.Util.UpgradeRules)
+local UpgradeDefs = require(ReplicatedStorage.Shared.Definitions.Upgrades)
+local UpgradeService = require(ServerScriptService.Upgrades.UpgradeService)
 local Contribution = require(ReplicatedStorage.Shared.Util.Contribution)
 local Shop = require(ReplicatedStorage.Shared.Definitions.Shop)
 local GamePassService = require(ServerScriptService.Monetization.GamePassService)
@@ -100,7 +105,8 @@ local rankUpRemote = createRemote("RankUp") -- jugador -> servidor: pedir subir 
 local exchangeRemote = createRemote("ExchangeCurrency") -- jugador -> servidor: cambio oro/gemas
 local waveFxRemote = createRemote("WaveFx") -- servidor -> jugador: avisos de la modalidad de oleadas
 local usePotionRemote = createRemote("UsePotion") -- jugador -> servidor: usar una poción de la mochila
-local buyPotionRemote = createRemote("BuyPotion") -- jugador -> servidor: comprar una poción con gemas
+local buyPotionRemote = createRemote("BuyPotion") -- jugador -> servidor: comprar una poción (con gemas o con oro, según la poción)
+local buyUpgradeRemote = createRemote("BuyUpgrade") -- jugador -> servidor: comprar un nivel de una mejora permanente
 local backpackRemote = Instance.new("RemoteFunction") -- jugador -> servidor: contenido de la mochila
 backpackRemote.Name = "BackpackList"
 backpackRemote.Parent = remotes
@@ -183,9 +189,11 @@ local progression = ProgressionService.new({
 	end,
 })
 
--- Multiplicador de XP por pociones. Se asigna más abajo, cuando existe PotionService.
-local potionMultiplier: (number) -> number = function(_userId: number): number
-	return 1
+-- Efectos del jugador: pases de Robux + poción activa + mejoras permanentes, ya combinados.
+-- Se asigna más abajo, cuando existen los pases, PotionService y UpgradeService. Es la ÚNICA fuente de
+-- multiplicadores: el XP, el oro, las gemas, la suerte, el descuento de rango y el botín de jefes salen de aquí.
+local effectivePerks: (number) -> Perks.Perks = function(_userId: number): Perks.Perks
+	return Perks.NONE
 end
 
 -- XP extra según la dificultad de la partida en curso (oleadas o jefes). Fuera de partida vale 1.
@@ -199,14 +207,14 @@ local function difficultyXpMult(userId: number): number
 	return 1
 end
 
--- Cada jugador que contribuyó a la baja recibe el XP del mob (x pociones x dificultad).
+-- Cada jugador que contribuyó a la baja recibe el XP del mob (x pases, pociones y mejoras x dificultad).
 events.mobKilled.connect(function(event)
 	local mobDef = MobDefs[event.mobDefId]
 	if mobDef == nil then
 		return
 	end
 	for _, userId in event.contributorUserIds do
-		local granted = progression.grant(userId, math.floor(mobDef.xp * potionMultiplier(userId) * difficultyXpMult(userId)))
+		local granted = progression.grant(userId, math.floor(mobDef.xp * effectivePerks(userId).xpMult * difficultyXpMult(userId)))
 		if not granted.ok then
 			warn(`[XP] no se pudo dar XP a {userId}: {granted.error}`)
 		end
@@ -230,7 +238,9 @@ local walletRng = Random.new()
 local wallet = WalletService.new({
 	getProfile = profiles.get,
 	rng = walletRng,
-	perksFor = ownership.perksFor,
+	perksFor = function(userId: number): Perks.Perks
+		return effectivePerks(userId)
+	end,
 	onChanged = setWalletAttributes,
 	onGranted = function(userId: number, grant: { gold: number, gems: number }, source: string)
 		local player = Players:GetPlayerByUserId(userId)
@@ -240,26 +250,57 @@ local wallet = WalletService.new({
 	end,
 })
 
--- Pociones: el servidor publica el multiplicador y su fin como atributos para el HUD.
+-- Pociones: el servidor publica la poción activa (tipo, valor y fin) como atributos para el HUD.
 local potions: PotionService.PotionService
 local function publishPotion(userId: number)
 	local player = Players:GetPlayerByUserId(userId)
 	if player ~= nil then
-		player:SetAttribute("XpBoostMult", potions.multiplierFor(userId))
-		player:SetAttribute("XpBoostEnd", potions.endsAtFor(userId) or 0)
-		player:SetAttribute("XpBoostQueue", potions.queuedFor(userId))
+		local active = potions.activeFor(userId)
+		player:SetAttribute("PotionKind", if active then active.kind else "")
+		player:SetAttribute("PotionMult", if active then active.multiplier else 1)
+		player:SetAttribute("PotionEnd", if active then active.endsAt else 0)
+		player:SetAttribute("PotionQueue", potions.queuedFor(userId))
 	end
 end
 potions = PotionService.new({
 	items = Items,
 	inventory = inventory,
 	wallet = wallet,
+	-- Pase Alquimista y mejora Alquimia: las pociones duran más al usarlas.
+	durationMultiplier = function(userId: number): number
+		return effectivePerks(userId).potionDuration
+	end,
 	now = serverNow,
 	onChanged = function(userId: number)
 		publishPotion(userId)
 	end,
 })
-potionMultiplier = potions.multiplierFor
+
+-- Mejoras permanentes: se compran con oro o gemas. El nivel de cada una se publica como atributo "Mejora_<id>".
+local upgrades: UpgradeService.UpgradeService
+local function publishUpgrades(userId: number)
+	local player = Players:GetPlayerByUserId(userId)
+	if player ~= nil then
+		local levels = upgrades.levels(userId)
+		for _, def in UpgradeDefs do
+			player:SetAttribute("Mejora_" .. def.id, UpgradeRules.levelOf(levels, def.id))
+		end
+	end
+end
+upgrades = UpgradeService.new({
+	getProfile = profiles.get,
+	onChanged = function(userId: number, data: ProfileSchema.ProfileData)
+		setWalletAttributes(userId, data)
+		publishUpgrades(userId)
+	end,
+})
+
+-- Aquí se suman las tres fuentes. Combinar multiplica los multiplicadores y suma la suerte y el descuento (con tope).
+effectivePerks = function(userId: number): Perks.Perks
+	local active = potions.activeFor(userId)
+	local potionEffect: Perks.Effect = if active ~= nil then Perks.fromPotion(active.kind, active.multiplier) else {}
+	return Perks.combine({ ownership.perksFor(userId), upgrades.effects(userId), potionEffect })
+end
 
 -- Una poción puede terminar y dar paso a la siguiente de la cola sin que nadie pulse nada:
 -- cada segundo se vuelve a publicar el estado. SetAttribute no hace nada si el valor no cambia.
@@ -287,6 +328,24 @@ usePotionRemote.OnServerEvent:Connect(function(player: Player, payload: any)
 		walletFxRemote:FireClient(player, { kind = "potion", ok = true, endsAt = result.value })
 	else
 		walletFxRemote:FireClient(player, { kind = "potion", ok = false, error = result.error })
+	end
+end)
+
+local upgradeLimiter = RateLimiter.new(4, 1, serverNow)
+buyUpgradeRemote.OnServerEvent:Connect(function(player: Player, payload: any)
+	if not upgradeLimiter.allow(player.UserId) then
+		walletFxRemote:FireClient(player, { kind = "upgrade", ok = false, error = "demasiadas_peticiones" })
+		return
+	end
+	if typeof(payload) ~= "table" or typeof(payload.upgradeId) ~= "string" then
+		walletFxRemote:FireClient(player, { kind = "upgrade", ok = false, error = "payload_invalido" })
+		return
+	end
+	local result = upgrades.buy(player.UserId, payload.upgradeId)
+	if result.ok then
+		walletFxRemote:FireClient(player, { kind = "upgrade", ok = true, upgradeId = payload.upgradeId, level = result.value.level })
+	else
+		walletFxRemote:FireClient(player, { kind = "upgrade", ok = false, error = result.error })
 	end
 end)
 
@@ -320,7 +379,7 @@ backpackRemote.OnServerInvoke = function(player: Player)
 				rarity = def.rarity,
 				category = def.category,
 				count = count,
-				desc = if potion then `XP x{potion.multiplier} durante {math.floor(potion.durationSeconds / 60)} min` else "Objeto de la partida",
+				desc = if potion then PotionInfo.describe(potion) else "Objeto de la partida",
 				use = if potion then "USAR" else "INFO",
 				stats = { { "CANTIDAD", tostring(count) } },
 			})
@@ -426,7 +485,7 @@ KillLootHandler.connect({
 		if data == nil then
 			return 0
 		end
-		return math.min(Rewards.rankOrDefault(data.rank).luck + ownership.perksFor(userId).luck, 0.9)
+		return math.min(Rewards.rankOrDefault(data.rank).luck + effectivePerks(userId).luck, Perks.LUCK_CAP)
 	end,
 	inventory = inventory,
 	mobDefs = MobDefs,
@@ -591,6 +650,7 @@ local function snapshotFor(userId: number): ProfileSchema.ProfileData?
 		quests = quests.export(userId),
 		potions = potions.snapshot(userId),
 		daily = current.daily,
+		upgrades = current.upgrades,
 	}
 end
 
@@ -714,12 +774,14 @@ claimDailyRemote.OnServerInvoke = function(player: Player)
 	if not claim.ok then
 		return { ok = false, error = claim.error }
 	end
-	local granted = grantReward(player.UserId, claim.value.reward, "diario")
+	-- El pase Regalo Doble multiplica el oro y las gemas del premio (los objetos no).
+	local reward = DailyReward.scale(claim.value.reward, effectivePerks(player.UserId).dailyMult)
+	local granted = grantReward(player.UserId, reward, "diario")
 	if not granted.ok then
 		return { ok = false, error = granted.error }
 	end
 	data.daily = claim.value.state
-	return { ok = true, streak = claim.value.streak, reward = claim.value.reward }
+	return { ok = true, streak = claim.value.streak, reward = reward }
 end
 
 claimPlaytimeRemote.OnServerInvoke = function(player: Player, index: any)
@@ -777,6 +839,7 @@ PlayerLifecycle.connect({
 			-- Las pociones que quedaban al salir siguen con el tiempo que les quedaba.
 			potions.restore(player.UserId, data.potions)
 			publishPotion(player.UserId)
+			publishUpgrades(player.UserId)
 		end
 		-- El tiempo de juego cuenta desde que el perfil está listo.
 		playtimeStart[player.UserId] = serverNow()

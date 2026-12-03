@@ -47,6 +47,21 @@ return {
 				expect(status.streak == 2, "la racha no debe cambiar al consultar")
 			end,
 
+			["el pase de regalo doble multiplica el oro y las gemas, no los objetos"] = function()
+				local gold = DailyReward.scale({ gold = 100 }, 2)
+				expect(gold.gold == 200, "el oro debe duplicarse")
+				local gems = DailyReward.scale({ gems = 5 }, 2)
+				expect(gems.gems == 10, "las gemas deben duplicarse")
+				local mixed = DailyReward.scale({ itemId = "xp_potion_15", quantity = 2, gems = 10 }, 2)
+				expect(mixed.gems == 20, "las gemas del día 7 deben duplicarse")
+				expect(mixed.quantity == 2 and mixed.itemId == "xp_potion_15", "el objeto y su cantidad no cambian")
+			end,
+
+			["sin pase el premio queda igual"] = function()
+				local reward = { gold = 100 }
+				expect(DailyReward.scale(reward, 1).gold == 100, "x1 no cambia el premio")
+			end,
+
 			["cada día del ciclo tiene un premio"] = function()
 				for index, reward in DailyReward.days() do
 					expect(reward.gold ~= nil or reward.gems ~= nil or reward.itemId ~= nil, `día {index} sin premio`)

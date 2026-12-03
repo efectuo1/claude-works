@@ -67,4 +67,17 @@ function DailyReward.days(): { Reward }
 	return DAYS
 end
 
+-- Premio con el oro y las gemas multiplicados (pase Regalo Doble). Los objetos no se multiplican.
+function DailyReward.scale(reward: Reward, mult: number): Reward
+	if mult == 1 then
+		return reward
+	end
+	return {
+		gold = if reward.gold ~= nil then math.floor(reward.gold * mult + 0.5) else nil,
+		gems = if reward.gems ~= nil then math.floor(reward.gems * mult + 0.5) else nil,
+		itemId = reward.itemId,
+		quantity = reward.quantity,
+	}
+end
+
 return table.freeze(DailyReward)

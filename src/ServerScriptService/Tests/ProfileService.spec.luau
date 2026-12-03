@@ -98,6 +98,7 @@ local function snapshot(level: number, inventory: { [string]: number }): Profile
 		quests = { active = nil, completed = {} },
 		potions = {},
 		daily = { lastDay = 0, streak = 0 },
+		upgrades = {},
 	}
 end
 
@@ -225,6 +226,46 @@ return {
 				h.service.load(14)
 				h.service.release(14, nil)
 				expect(#h.lostUsers == 0, "una liberación propia no es un robo")
+			end,
+
+			["un perfil v6 se migra a v7 sin mejoras y conserva sus datos"] = function()
+				local h = newHarness()
+				h.storage["user_20"] = {
+					schemaVersion = 6,
+					contentVersion = 1,
+					level = 12,
+					xp = 1000,
+					gold = 77,
+					gems = 3,
+					rank = "aprendiz",
+					inventory = { ember_shard = 2 },
+					quests = { completed = {} },
+					potions = {},
+					daily = { lastDay = 5, streak = 2 },
+				}
+				local data = valueOf(h.service.load(20))
+				expect(data.schemaVersion == ProfileSchema.CURRENT_VERSION, "debe quedar en la versión actual")
+				expect(next(data.upgrades) == nil, "sin mejoras tras migrar")
+				expect(data.gold == 77 and data.gems == 3 and data.rank == "aprendiz", "las monedas y el rango deben conservarse")
+				expect(data.daily.streak == 2, "la racha debe conservarse")
+			end,
+
+			["las mejoras compradas se guardan y se cargan"] = function()
+				local h = newHarness()
+				h.service.load(21)
+				local data = snapshot(5, {})
+				data.upgrades = { entrenamiento = 3, fortuna = 1 }
+				valueOf(h.service.release(21, data))
+				local loaded = valueOf(h.service.load(21))
+				expect(loaded.upgrades.entrenamiento == 3 and loaded.upgrades.fortuna == 1, "los niveles de mejora deben persistir")
+			end,
+
+			["validate rechaza niveles de mejora inválidos"] = function()
+				for _, bad in { 0, -1, 1.5 } do
+					local data = snapshot(1, {})
+					data.upgrades = { entrenamiento = bad }
+					expect(not ProfileSchema.validate(data).ok, `nivel {bad} debe rechazarse`)
+				end
 			end,
 
 			["validate rechaza cantidades fraccionarias o negativas en el inventario"] = function()

@@ -21,6 +21,10 @@ Economy.MOBS = {
 	ember_tyrant = { goldMin = 150, goldMax = 220, gemChance = 0.10 },
 }
 
+-- Tope de la probabilidad de gema por muerte, después de rango, pases, pociones y mejoras.
+-- Sin él, varios multiplicadores juntos harían las gemas comunes (0.10 x 2.4 x 2 x 1.5 pasaría de 0.7).
+Economy.GEM_CHANCE_CAP = 0.5
+
 -- Misiones: recompensa fija (antes de multiplicar por el rango).
 Economy.QUESTS = {
 	first_hunt = { gold = 150, gems = 1 },

@@ -2,8 +2,9 @@
 --[[
 	Temporizador de pociones. Reglas puras, sin Roblox (se prueban en PotionTimer.spec).
 	- Hay una poción activa a la vez.
-	- Otra poción del MISMO tipo suma su duración a la activa.
-	- Una poción de OTRO tipo espera en cola hasta que termine la activa.
+	- Otra poción del MISMO tipo y del MISMO valor suma su duración a la activa.
+	- Una poción de otro tipo, o del mismo tipo con otro valor, espera en cola hasta que termine la activa.
+	  (Si no, una poción de XP x2 comprada después alargaría a x3 una Mega que ya estaba activa.)
 	- Al terminar, la siguiente de la cola empieza donde acabó la anterior, no al usarla.
 ]]
 
@@ -38,11 +39,26 @@ function PotionTimer.use(state: State, now: number, potion: Potion)
 	PotionTimer.advance(state, now)
 	if state.active == nil then
 		state.active = { kind = potion.kind, multiplier = potion.multiplier, endsAt = now + potion.durationSeconds }
-	elseif state.active.kind == potion.kind then
+	elseif state.active.kind == potion.kind and state.active.multiplier == potion.multiplier then
 		state.active.endsAt += potion.durationSeconds
 	else
 		table.insert(state.queue, potion)
 	end
+end
+
+-- Poción activa ahora mismo (tipo, valor y momento en que termina), o nil si no hay ninguna.
+function PotionTimer.active(state: State, now: number): Active?
+	PotionTimer.advance(state, now)
+	return state.active
+end
+
+-- Valor de la poción activa si es de ese tipo; si no, 1. Así XP, oro y gemas no se mezclan.
+function PotionTimer.effect(state: State, now: number, kind: string): number
+	PotionTimer.advance(state, now)
+	if state.active ~= nil and state.active.kind == kind then
+		return state.active.multiplier
+	end
+	return 1
 end
 
 -- Multiplicador vigente. 1 si no hay ninguna poción activa.
