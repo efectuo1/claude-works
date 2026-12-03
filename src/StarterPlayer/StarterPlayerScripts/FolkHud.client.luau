@@ -15,6 +15,11 @@ local Progression = require(ReplicatedStorage.Shared.Util.Progression)
 local Rewards = require(ReplicatedStorage.Shared.Util.Rewards)
 local Shop = require(ReplicatedStorage.Shared.Definitions.Shop)
 local Potions = require(ReplicatedStorage.Shared.Definitions.Potions)
+local Ranks = require(ReplicatedStorage.Shared.Definitions.Ranks)
+local UpgradeDefs = require(ReplicatedStorage.Shared.Definitions.Upgrades)
+local Perks = require(ReplicatedStorage.Shared.Util.Perks)
+local PotionInfo = require(ReplicatedStorage.Shared.Util.PotionInfo)
+local UpgradeRules = require(ReplicatedStorage.Shared.Util.UpgradeRules)
 local Abilities = require(ReplicatedStorage.Shared.Definitions.Abilities)
 local Types = require(ReplicatedStorage.Shared.Types)
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -46,6 +51,7 @@ local rankUpRemote = if remotes then remotes:FindFirstChild("RankUp") :: RemoteE
 local exchangeRemote = if remotes then remotes:FindFirstChild("ExchangeCurrency") :: RemoteEvent? else nil
 local usePotionRemote = if remotes then remotes:FindFirstChild("UsePotion") :: RemoteEvent? else nil
 local buyPotionRemote = if remotes then remotes:FindFirstChild("BuyPotion") :: RemoteEvent? else nil
+local buyUpgradeRemote = if remotes then remotes:FindFirstChild("BuyUpgrade") :: RemoteEvent? else nil
 local backpackRemote = if remotes then remotes:FindFirstChild("BackpackList") :: RemoteFunction? else nil
 if walletFx == nil or rankUpRemote == nil then
 	warn("[FolkHud] no encontré los remotos de economía: la interfaz se muestra, pero sin ganancias en vivo")
@@ -69,6 +75,34 @@ end
 local function currentRank(): Rewards.RankDef
 	return Rewards.rankOrDefault(tostring(player:GetAttribute("Rank") or "novato"))
 end
+
+-- 12345 -> "12.345": oro y gemas dentro de las ventanas.
+local function grouped(n: number): string
+	local text = tostring(math.floor(n))
+	local reversed = text:reverse():gsub("(%d%d%d)", "%1."):reverse()
+	return (reversed:gsub("^%.", ""))
+end
+
+local function ownsPass(id: string): boolean
+	return player:GetAttribute("Pase_" .. id) == true
+end
+
+-- Niveles de mejora que publica el servidor como atributos "Mejora_<id>".
+local function upgradeLevels(): UpgradeRules.Levels
+	local levels: UpgradeRules.Levels = {}
+	for _, def in UpgradeDefs do
+		levels[def.id] = attributeNumber("Mejora_" .. def.id)
+	end
+	return levels
+end
+
+-- Descuento al subir de rango (pase + mejora). Es el mismo cálculo que hace el servidor, para enseñar el mismo precio.
+local function rankDiscount(): number
+	return Perks.combine({ Perks.fromPasses(Shop.GAMEPASSES, ownsPass), UpgradeRules.effects(upgradeLevels()) }).rankDiscount
+end
+
+-- Ventana con la lista de rangos. Se asigna más abajo, cuando existe; la ventana de rango la abre desde aquí.
+local openRankList: () -> () = function() end
 
 local function setLabel(parent: Instance, name: string, value: string)
 	local l = parent:FindFirstChild(name)
@@ -130,7 +164,7 @@ local rankGui = M.rebirth(pg, {
 	warn = "",
 	barText = "",
 	barFrac = 0,
-	skip = "Cerrar",
+	skip = "Ver rangos",
 	skipSub = "",
 })
 rankGui.Enabled = false
@@ -169,7 +203,9 @@ local function refreshRankWindow()
 		setLabel(plateTo, "Value", `Oro x{if nxt ~= nil then nxt.goldMult else rank.goldMult}`)
 	end
 	if nxt ~= nil then
-		setLabel(rankStage, "Warn", `Coste: {compact(nxt.cost.gold)} oro · {nxt.cost.gems} gemas · nivel {nxt.minLevel}`)
+		-- Precio real: con el pase Rangos -25 % o la mejora Negociante sale más barato, igual que en el servidor.
+		local cost = Rewards.rankCost(nxt, rankDiscount())
+		setLabel(rankStage, "Warn", `Coste: {grouped(cost.gold)} oro · {cost.gems} gemas · nivel {nxt.minLevel}`)
 		setLabel(rankStage, "BarText", `Nivel {level} / {nxt.minLevel}`)
 		M.setBar(rankGui, math.clamp(level / nxt.minLevel, 0, 1))
 	else
@@ -203,9 +239,17 @@ M.live(rankGui, {
 		end
 	end,
 	skip = function()
-		M.show(rankGui, false)
+		openRankList()
 	end,
 })
+-- El precio cambia si se compra el pase de descuento o se sube la mejora Negociante con la ventana abierta.
+for _, attribute in { "Pase_descuento_rango", "Mejora_negociante" } do
+	player:GetAttributeChangedSignal(attribute):Connect(function()
+		if rankGui.Enabled then
+			refreshRankWindow()
+		end
+	end)
+end
 
 -- ---------- Tienda: paquete, pases de Robux, pociones y cambio oro <-> gemas ----------
 local EXCHANGE_RATE = 200 -- igual que Economy.EXCHANGE.goldPerGem en el servidor
@@ -248,7 +292,9 @@ local function buildShopWindow(): ScreenGui
 	local bundleOffer: any = nil
 	for _, item in Shop.GAMEPASSES do
 		if item.includes == nil then
-			table.insert(passOffers, { id = item.id, title = item.title, desc = item.desc, price = item.price, glyph = item.glyph, art = UiAssets.get(PASS_ART[item.id] or ""), color = palette(item.color), tag = item.tag })
+			-- Imagen subida (UiAssets) o, si no hay, la del kit que pida el pase ("star", "gift"); si no, el dibujo vectorial.
+			local kitArt = if item.icon ~= nil then (M.ART :: any)[item.icon] else nil
+			table.insert(passOffers, { id = item.id, title = item.title, desc = item.desc, price = item.price, glyph = item.glyph, art = UiAssets.get(PASS_ART[item.id] or "") or kitArt, color = palette(item.color), tag = item.tag })
 		elseif bundleOffer == nil then
 			local show: { any } = {}
 			for _, includedId in item.includes do
@@ -275,22 +321,27 @@ local function buildShopWindow(): ScreenGui
 		end
 	end
 
+	-- Todas las pociones del catálogo, en su orden. Se pagan con gemas u oro según la poción.
+	local potionList: { Potions.Potion } = {}
+	for _, def in Potions do
+		table.insert(potionList, def)
+	end
+	table.sort(potionList, function(a: Potions.Potion, b: Potions.Potion): boolean
+		return a.order < b.order
+	end)
+	local kindColors: { [string]: { Color3 } } = { xp = M.COLOR.purple, gold = M.COLOR.gold, gems = M.COLOR.green, luck = M.COLOR.lime }
 	local potionOffers: { any } = {}
-	for index, potionId in { "xp_potion_10", "xp_potion_15" } do
-		local def = Potions[potionId]
-		if def ~= nil then
-			local minutes = math.floor(def.durationSeconds / 60)
-			table.insert(potionOffers, {
-				id = potionId,
-				title = `XP x{def.multiplier} · {minutes} MIN`,
-				desc = `Multiplica tu XP x{def.multiplier} durante {minutes} minutos`,
-				priceText = `{def.gemPrice} gemas`,
-				action = "buyPotion",
-				glyph = "potion",
-				art = UiAssets.get("pocion_xp"),
-				color = if index == 1 then M.COLOR.purple else M.COLOR.blue,
-			})
-		end
+	for _, def in potionList do
+		table.insert(potionOffers, {
+			id = def.id,
+			title = PotionInfo.title(def),
+			desc = PotionInfo.describe(def),
+			priceText = if def.goldPrice ~= nil then `{grouped(def.goldPrice)} oro` else `{def.gemPrice or 0} gemas`,
+			action = "buyPotion",
+			glyph = "potion",
+			art = UiAssets.get("pocion_" .. def.kind) or UiAssets.get("pocion_xp"),
+			color = if def.id == "xp_potion_mega" then M.COLOR.pink else (kindColors[def.kind] or M.COLOR.purple),
+		})
 	end
 
 	local tradeOffers = {
@@ -369,11 +420,23 @@ local POTION_ERRORS: { [string]: string } = {
 	no_es_pocion = "Ese objeto no se puede usar",
 	sin_pocion = "No te quedan pociones de ese tipo",
 	gemas_insuficientes = "Te faltan gemas",
+	oro_insuficiente = "Te falta oro",
+	pocion_sin_precio = "Esa poción no está a la venta",
 	demasiadas_peticiones = "Espera un momento y vuelve a probar",
 	payload_invalido = "La petición no es válida",
 	profile_not_loaded = "Tu progreso todavía se está cargando",
 	stack_full = "No cabe más de ese objeto",
 	item_insuficiente = "Ya no te queda ese objeto",
+}
+
+local UPGRADE_ERRORS: { [string]: string } = {
+	oro_insuficiente = "Te falta oro para esa mejora",
+	gemas_insuficientes = "Te faltan gemas para esa mejora",
+	nivel_maximo = "Esa mejora ya está al máximo",
+	mejora_desconocida = "Esa mejora no existe",
+	demasiadas_peticiones = "Espera un momento y vuelve a probar",
+	payload_invalido = "La petición no es válida",
+	profile_not_loaded = "Tu progreso todavía se está cargando",
 }
 
 local function fetchBackpack(): { any }
@@ -448,9 +511,166 @@ if remotes ~= nil then
 end
 screens.FolkMochila.Enabled = false
 
--- Panel de mejoras: solo muestra datos reales del sistema de rangos y pociones ya existente.
+-- ---------- Lista de rangos: los que ya tienes, el siguiente con lo que te falta y los que quedan ----------
+local RANK_COLORS: { [string]: { Color3 } } = {
+	novato = M.COLOR.blue,
+	aprendiz = M.COLOR.green,
+	guerrero = M.COLOR.lime,
+	veterano = M.COLOR.orange,
+	maestro = M.COLOR.purple,
+	elite = M.COLOR.pink,
+	leyenda = M.COLOR.gold,
+	campeon = M.COLOR.amber,
+	mitico = M.COLOR.hudPurple,
+	divino = M.COLOR.crimson,
+}
+local PANEL_DARK = Color3.fromRGB(28, 12, 58)
+local PANEL_LOCKED = Color3.fromRGB(36, 24, 64)
+local TEXT_DIM = Color3.fromRGB(160, 145, 190)
+local BLACK = Color3.new(0, 0, 0)
+
+local function buildRankListWindow(): ScreenGui
+	local W, HEIGHT = 820, 700
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "FolkRangos"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 40
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.Enabled = false
+	gui:SetAttribute("FolkStud", "ranks")
+	gui:SetAttribute("NeedW", W + 64)
+	gui:SetAttribute("NeedH", HEIGHT + 90)
+	gui.Parent = pg
+
+	local root = H.new("Frame", { Name = "Root", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, HEIGHT) }, gui)
+	H.new("UIScale", { Name = "Fit" }, root)
+	local stage = H.new("Frame", { Name = "Stage", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, root)
+	H.new("UIScale", { Name = "Pop" }, stage)
+
+	H.shadow(stage, "Sombra", 0, 6, W, HEIGHT, 16, 1)
+	local window = H.rect(stage, "Window", 0, 0, W, HEIGHT, 16, 2)
+	H.grad(window, M.COLOR.hudPurple[1], M.COLOR.hudPurple[3])
+	H.ink(window, 4)
+	H.studs(window, Vector2.new(50, 46), 0.82, 14, 2)
+	H.text(stage, "Title", "RANGOS", W / 2, 42, 48, 7)
+	local close = H.button(stage, "Close", W - 42, -24, 66, 70, 12, M.COLOR.red, 9, { plain = true, action = "close" })
+	H.text(close, "X", "X", 33, 32, 56, 10)
+	local summary = Label.box(stage, "Sub", "", 44, 80, W - 88, 36, 22, 6, WHITE)
+
+	-- Meta: qué te falta para el siguiente rango.
+	local goal = H.rect(stage, "Meta", 28, 124, W - 56, 66, 14, 3, PANEL_DARK)
+	H.ink(goal, 3)
+	local goalText = Label.box(goal, "Texto", "", 14, 8, W - 84, 50, 20, 6, WHITE)
+
+	local ROW_H, GAP = 96, 10
+	local list = H.new("ScrollingFrame", {
+		Name = "Lista",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(28, 204),
+		Size = UDim2.fromOffset(W - 56, 394),
+		CanvasSize = UDim2.fromOffset(0, #Ranks * (ROW_H + GAP)),
+		ScrollBarThickness = 8,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		ZIndex = 3,
+	}, stage) :: ScrollingFrame
+
+	local goButton = H.button(stage, "SubirRango", W / 2 - 160, 618, 320, 62, 15, M.COLOR.lime, 6, { action = "openRankUp", lip = 5 })
+	H.text(goButton, "Label", "SUBIR DE RANGO", 160, 31, 26, 8)
+
+	local STATE_TEXT = { done = "LOGRADO", current = "TU RANGO", next = "SIGUIENTE", locked = "BLOQUEADO" }
+
+	local function rebuild()
+		for _, child in list:GetChildren() do
+			child:Destroy()
+		end
+		local current = currentRank()
+		local currentIndex = Rewards.rankIndex(current.id)
+		local nxt = Rewards.nextRank(current.id)
+		local level = math.floor(attributeNumber("Level"))
+		local gold, gems = attributeNumber("Gold"), attributeNumber("Gems")
+		local discount = rankDiscount()
+		local rowW = W - 56 - 14 -- deja sitio a la barra de desplazamiento
+
+		summary.Text = if nxt ~= nil then `Tu rango: {string.upper(current.name)}  ·  Siguiente: {string.upper(nxt.name)}` else `Tu rango: {string.upper(current.name)}  ·  ¡Rango máximo!`
+		if nxt ~= nil then
+			local cost = Rewards.rankCost(nxt, discount)
+			local missing: { string } = {}
+			if nxt.minLevel > level then
+				table.insert(missing, `{nxt.minLevel - level} nivel(es)`)
+			end
+			if cost.gold > gold then
+				table.insert(missing, `{grouped(cost.gold - gold)} oro`)
+			end
+			if cost.gems > gems then
+				table.insert(missing, `{cost.gems - gems} gemas`)
+			end
+			goalText.Text = if #missing == 0 then `¡Ya cumples los requisitos para {string.upper(nxt.name)}! Pulsa SUBIR DE RANGO.` else `Para {string.upper(nxt.name)} te falta: {table.concat(missing, "  ·  ")}`
+		else
+			goalText.Text = "Has desbloqueado todos los rangos. ¡Eres una leyenda!"
+		end
+
+		for index, rank in Ranks do
+			local pal = RANK_COLORS[rank.id] or M.COLOR.blue
+			local state = if index < currentIndex then "done" elseif index == currentIndex then "current" elseif index == currentIndex + 1 then "next" else "locked"
+			local y = (index - 1) * (ROW_H + GAP)
+			local row = H.rect(list, "Rango_" .. rank.id, 0, y, rowW, ROW_H, 14, 4, if state == "current" then pal[1] elseif state == "locked" then PANEL_LOCKED else PANEL_DARK)
+			if state == "current" then
+				H.grad(row, pal[1], pal[3])
+			end
+			H.ink(row, if state == "current" or state == "next" then 5 else 3, if state == "current" then WHITE elseif state == "next" then M.COLOR.gold[1] else BLACK)
+
+			local badge = H.rect(row, "Insignia", 14, 18, 60, 60, 30, 5, if state == "locked" then Color3.fromRGB(90, 80, 110) else pal[1])
+			H.ink(badge, 3)
+			H.text(badge, "Numero", tostring(index), 30, 30, 30, 6)
+
+			local nameColor = if state == "locked" then TEXT_DIM else WHITE
+			H.text(row, "Nombre", string.upper(rank.name), 92, 24, 28, 6, nameColor, "left")
+			local requirements = if index == 1 then "Rango inicial" else `Nivel {rank.minLevel}  ·  {grouped(Rewards.rankCost(rank, discount).gold)} oro  ·  {Rewards.rankCost(rank, discount).gems} gemas`
+			H.text(row, "Requisitos", requirements, 92, 56, 19, 6, nameColor, "left")
+			local bonuses = `Oro x{rank.goldMult}  ·  Gemas x{rank.gemMult}  ·  Suerte +{math.floor(rank.luck * 100 + 0.5)} %`
+			H.text(row, "Bonos", bonuses, 92, 78, 17, 6, if state == "locked" then TEXT_DIM elseif state == "current" then WHITE else M.COLOR.gold[1], "left")
+
+			local pillColor = if state == "done" then M.COLOR.green[2] elseif state == "current" then M.COLOR.gold[2] elseif state == "next" then M.COLOR.amber[1] else Color3.fromRGB(70, 60, 95)
+			local pill = H.rect(row, "Estado", rowW - 168, 14, 152, 32, 16, 5, pillColor)
+			H.ink(pill, 3)
+			H.text(pill, "Texto", STATE_TEXT[state], 76, 16, 17, 6)
+		end
+	end
+
+	M.live(gui, {
+		openRankUp = function()
+			M.show(gui, false)
+			M.show(rankGui, true)
+		end,
+	})
+	gui:GetPropertyChangedSignal("Enabled"):Connect(function()
+		if gui.Enabled then
+			rebuild()
+		end
+	end)
+	for _, attribute in { "Level", "Rank", "Gold", "Gems", "Pase_descuento_rango", "Mejora_negociante" } do
+		player:GetAttributeChangedSignal(attribute):Connect(function()
+			if gui.Enabled then
+				rebuild()
+			end
+		end)
+	end
+	rebuild()
+	return gui
+end
+
+local rankListGui = buildRankListWindow()
+screens.FolkRangos = rankListGui
+openRankList = function()
+	M.show(rankGui, false)
+	M.show(rankListGui, true)
+end
+
+-- ---------- Mejoras permanentes: se compran con oro o gemas y se quedan para siempre ----------
+-- El servidor valida y cobra (UpgradeService). Aquí solo se muestran nivel, efecto y precio del siguiente nivel.
 local function buildImprovementsWindow(): ScreenGui
-	local W, HEIGHT = 820, 600
+	local W, HEIGHT = 820, 700
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "FolkMejoras"
 	gui.ResetOnSpawn = false
@@ -476,78 +696,142 @@ local function buildImprovementsWindow(): ScreenGui
 	H.text(stage, "Title", "MEJORAS", W / 2, 42, 48, 7)
 	local close = H.button(stage, "Close", W - 42, -24, 66, 70, 12, M.COLOR.red, 9, { plain = true, action = "close" })
 	H.text(close, "X", "X", 33, 32, 56, 10)
-	Label.box(stage, "Sub", "Consulta tus bonificaciones y el potenciador de experiencia activo.", 44, 80, W - 88, 42, 20, 6, WHITE)
+	Label.box(stage, "Sub", "Mejoras permanentes: se compran con oro o gemas y se quedan para siempre.", 44, 80, W - 88, 40, 20, 6, WHITE)
 
-	local currentCard = H.rect(stage, "CurrentRank", 28, 140, 360, 190, 14, 3, Color3.fromRGB(28, 12, 58))
-	H.ink(currentCard, 3)
-	H.text(currentCard, "Heading", "RANGO ACTUAL", 180, 28, 23, 6, M.COLOR.amber[1])
-	local currentRankLabel = H.text(currentCard, "Rank", "", 180, 76, 36, 6, WHITE)
-	local currentStatsLabel = Label.box(currentCard, "Stats", "", 18, 116, 324, 58, 18, 6, WHITE)
+	-- Saldo: oro y gemas, para saber qué puedes comprar.
+	local goldChip = H.rect(stage, "Oro", 28, 128, 372, 50, 14, 3, PANEL_DARK)
+	H.ink(goldChip, 3)
+	H.text(goldChip, "Etiqueta", "ORO", 18, 25, 22, 6, M.COLOR.gold[1], "left")
+	local goldValue = H.text(goldChip, "Valor", "0", 354, 25, 26, 6, WHITE, "right")
+	local gemChip = H.rect(stage, "Gemas", 420, 128, 372, 50, 14, 3, PANEL_DARK)
+	H.ink(gemChip, 3)
+	H.text(gemChip, "Etiqueta", "GEMAS", 18, 25, 22, 6, M.COLOR.lime[1], "left")
+	local gemValue = H.text(gemChip, "Valor", "0", 354, 25, 26, 6, WHITE, "right")
 
-	local nextCard = H.rect(stage, "NextRank", 432, 140, 360, 190, 14, 3, Color3.fromRGB(28, 12, 58))
-	H.ink(nextCard, 3)
-	H.text(nextCard, "Heading", "SIGUIENTE RANGO", 180, 28, 23, 6, M.COLOR.lime[1])
-	local nextRankLabel = H.text(nextCard, "Rank", "", 180, 76, 34, 6, WHITE)
-	local nextCostLabel = Label.box(nextCard, "Cost", "", 18, 116, 324, 58, 18, 6, WHITE)
+	-- Poción activa (de XP, oro, gemas o suerte).
+	local potionCard = H.rect(stage, "Pocion", 28, 190, W - 56, 52, 14, 3, PANEL_DARK)
+	H.ink(potionCard, 3)
+	local potionText = Label.box(potionCard, "Texto", "", 14, 6, W - 84, 40, 19, 6, WHITE)
 
-	local boostCard = H.rect(stage, "Boost", 28, 350, 764, 104, 14, 3, Color3.fromRGB(28, 12, 58))
-	H.ink(boostCard, 3)
-	H.text(boostCard, "Heading", "POTENCIADOR DE XP", 382, 24, 22, 6, M.COLOR.gold[1])
-	local boostValue = H.text(boostCard, "Value", "SIN POTENCIADOR ACTIVO", 382, 58, 28, 6, WHITE)
-	local boostDetails = Label.box(boostCard, "Details", "Puedes conseguir pociones de experiencia en la tienda.", 16, 76, 732, 24, 15, 6, WHITE)
+	local ROW_H, GAP = 96, 10
+	local list = H.new("ScrollingFrame", {
+		Name = "Lista",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(28, 256),
+		Size = UDim2.fromOffset(W - 56, 346),
+		CanvasSize = UDim2.fromOffset(0, #UpgradeDefs * (ROW_H + GAP)),
+		ScrollBarThickness = 8,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		ZIndex = 3,
+	}, stage) :: ScrollingFrame
 
-	local ranksButton = H.button(stage, "ViewRanks", 100, 486, 270, 62, 15, M.COLOR.purple, 6, { action = "openRanks", lip = 5 })
-	H.text(ranksButton, "Label", "VER RANGOS", 135, 31, 26, 8)
-	local shopButton = H.button(stage, "OpenShop", 450, 486, 270, 62, 15, M.COLOR.lime, 6, { action = "openShop", lip = 5 })
-	H.text(shopButton, "Label", "ABRIR TIENDA", 135, 31, 26, 8)
+	local ranksButton = H.button(stage, "ViewRanks", 100, 622, 270, 58, 15, M.COLOR.purple, 6, { action = "openRanks", lip = 5 })
+	H.text(ranksButton, "Label", "VER RANGOS", 135, 29, 26, 8)
+	local shopButton = H.button(stage, "OpenShop", 450, 622, 270, 58, 15, M.COLOR.lime, 6, { action = "openShop", lip = 5 })
+	H.text(shopButton, "Label", "ABRIR TIENDA", 135, 29, 26, 8)
 
-	local function refreshRankCards()
-		local rank = currentRank()
-		local next = Rewards.nextRank(rank.id)
-		currentRankLabel.Text = string.upper(rank.name)
-		currentStatsLabel.Text = string.format("SUERTE +%d%%  ·  ORO x%s  ·  GEMAS x%s", math.floor(rank.luck * 100), tostring(rank.goldMult), tostring(rank.gemMult))
-		if next ~= nil then
-			nextRankLabel.Text = string.upper(next.name)
-			nextCostLabel.Text = string.format("REQUISITOS\nNivel %d  ·  %s oro  ·  %s gemas", next.minLevel, compact(next.cost.gold), compact(next.cost.gems))
-		else
-			nextRankLabel.Text = "RANGO MÁXIMO"
-			nextCostLabel.Text = "Ya has desbloqueado todos los rangos disponibles."
+	-- Las filas se crean una vez y se actualizan en su sitio: el oro cambia con cada mob y no se deben
+	-- destruir botones mientras el jugador los pulsa.
+	type Row = { def: any, name: TextLabel, now: TextLabel, nextLabel: TextLabel, buy: GuiButton, buyLabel: TextLabel, maxTag: GuiObject }
+	local rows: { Row } = {}
+	local rowW = W - 56 - 14
+	local CANT_PAY = Color3.fromRGB(255, 120, 120)
+
+	for index, def in UpgradeDefs do
+		local pal = palette(def.color)
+		local y = (index - 1) * (ROW_H + GAP)
+		local row = H.rect(list, "Mejora_" .. def.id, 0, y, rowW, ROW_H, 14, 4, PANEL_DARK)
+		H.ink(row, 3)
+		local icon = H.rect(row, "Icono", 14, 18, 60, 60, 30, 5, pal[1])
+		H.ink(icon, 3)
+		H.glyph(icon, "Dibujo", def.glyph, 30, 30, 44, pal, 6)
+		local nameLabel = H.text(row, "Nombre", "", 92, 22, 26, 6, WHITE, "left")
+		local nowLabel = H.text(row, "Ahora", "", 92, 52, 18, 6, M.COLOR.gold[1], "left")
+		local nextLabel = H.text(row, "Siguiente", "", 92, 76, 16, 6, TEXT_DIM, "left")
+
+		local buy = H.button(row, "Comprar", rowW - 196, 18, 180, 60, 14, M.COLOR.lime, 6, { lip = 5 })
+		local buyLabel = H.text(buy, "Label", "", 90, 30, 22, buy.ZIndex + 1)
+		local maxTag = H.rect(row, "Maximo", rowW - 196, 18, 180, 60, 14, 6, M.COLOR.green[3])
+		H.ink(maxTag, 3)
+		H.text(maxTag, "Texto", "MÁXIMO", 90, 30, 24, 7)
+
+		buy.MouseButton1Click:Connect(function()
+			local level = UpgradeRules.levelOf(upgradeLevels(), def.id)
+			if level >= def.maxLevel then
+				return
+			end
+			local cost = UpgradeRules.cost(def, level)
+			local have = attributeNumber(if def.currency == "gold" then "Gold" else "Gems")
+			if have < cost then
+				showNotice("Mejora", if def.currency == "gold" then "Te falta oro para esa mejora" else "Te faltan gemas para esa mejora")
+				return
+			end
+			if buyUpgradeRemote ~= nil then
+				buyUpgradeRemote:FireServer({ upgradeId = def.id })
+			end
+		end)
+		table.insert(rows, { def = def, name = nameLabel, now = nowLabel, nextLabel = nextLabel, buy = buy, buyLabel = buyLabel, maxTag = maxTag })
+	end
+
+	local function refresh()
+		goldValue.Text = grouped(attributeNumber("Gold"))
+		gemValue.Text = grouped(attributeNumber("Gems"))
+		local levels = upgradeLevels()
+		for _, row in rows do
+			local def = row.def
+			local level = UpgradeRules.levelOf(levels, def.id)
+			local maxed = level >= def.maxLevel
+			row.name.Text = `{string.upper(def.name)}  {level}/{def.maxLevel}`
+			row.now.Text = `Ahora: {UpgradeRules.effectText(def, level)}`
+			row.maxTag.Visible = maxed
+			row.buy.Visible = not maxed
+			if maxed then
+				row.nextLabel.Text = def.desc
+			else
+				local cost = UpgradeRules.cost(def, level)
+				local have = attributeNumber(if def.currency == "gold" then "Gold" else "Gems")
+				row.nextLabel.Text = `Siguiente nivel: {UpgradeRules.effectText(def, level + 1)}`
+				row.buyLabel.Text = `{grouped(cost)} {if def.currency == "gold" then "oro" else "gemas"}`
+				row.buyLabel.TextColor3 = if have >= cost then WHITE else CANT_PAY
+			end
 		end
 	end
 
-	local function refreshBoost()
-		local mult = attributeNumber("XpBoostMult")
-		local left = attributeNumber("XpBoostEnd") - workspace:GetServerTimeNow()
-		local queued = attributeNumber("XpBoostQueue")
-		if mult > 1 and left > 0 then
-			boostValue.Text = string.format("XP x%s  ·  %d:%02d", tostring(mult), math.floor(left / 60), math.floor(left % 60))
-			boostDetails.Text = if queued > 0 then string.format("%d poción(es) más en cola.", queued) else "El potenciador está activo."
+	local function refreshPotion()
+		local kind = tostring(player:GetAttribute("PotionKind") or "")
+		local left = attributeNumber("PotionEnd") - workspace:GetServerTimeNow()
+		local queued = attributeNumber("PotionQueue")
+		if kind ~= "" and left > 0 then
+			local effect = string.upper(PotionInfo.effectText(kind, attributeNumber("PotionMult")))
+			local time = string.format("%d:%02d", math.floor(left / 60), math.floor(left % 60))
+			potionText.Text = `POCIÓN ACTIVA: {effect}  ·  {time}` .. (if queued > 0 then `  ·  +{queued} en cola` else "")
 		else
-			boostValue.Text = "SIN POTENCIADOR ACTIVO"
-			boostDetails.Text = "Puedes conseguir pociones de experiencia en la tienda."
+			potionText.Text = "Sin poción activa. Hay pociones de XP, oro, gemas y suerte en la tienda."
 		end
 	end
 
 	M.live(gui, {
 		openRanks = function()
 			M.show(gui, false)
-			M.show(rankGui, true)
+			openRankList()
 		end,
 		openShop = function()
 			M.show(gui, false)
 			M.show(shopGui, true)
 		end,
 	})
-	refreshRankCards()
-	refreshBoost()
-	player:GetAttributeChangedSignal("Level"):Connect(refreshRankCards)
-	player:GetAttributeChangedSignal("Rank"):Connect(refreshRankCards)
-	player:GetAttributeChangedSignal("XpBoostMult"):Connect(refreshBoost)
-	player:GetAttributeChangedSignal("XpBoostEnd"):Connect(refreshBoost)
-	player:GetAttributeChangedSignal("XpBoostQueue"):Connect(refreshBoost)
+	refresh()
+	refreshPotion()
+	player:GetAttributeChangedSignal("Gold"):Connect(refresh)
+	player:GetAttributeChangedSignal("Gems"):Connect(refresh)
+	for _, def in UpgradeDefs do
+		player:GetAttributeChangedSignal("Mejora_" .. def.id):Connect(refresh)
+	end
 	task.spawn(function()
 		while gui.Parent ~= nil do
-			if gui.Enabled then refreshBoost() end
+			if gui.Enabled then
+				refreshPotion()
+			end
 			task.wait(1)
 		end
 	end)
@@ -917,7 +1201,7 @@ coinImage(gemCoin, "gem")
 H.text(walletCard, "Gemas", "0", 72, 81, 34, 4, nil, "left")
 
 -- Poción activa: tarjeta abajo a la izquierda con frasco, multiplicador, tiempo y barra que se vacía.
--- El servidor publica XpBoostMult, XpBoostEnd y XpBoostQueue como atributos del jugador.
+-- El servidor publica PotionKind, PotionMult, PotionEnd y PotionQueue como atributos del jugador.
 local boostCard = H.rect(design, "Pocion", 22, 956, 330, 100, 18, 2)
 H.grad(boostCard, M.COLOR.lime[1], M.COLOR.lime[3])
 H.ink(boostCard, 4)
@@ -1009,19 +1293,29 @@ end
 bindResponsiveCamera()
 workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(bindResponsiveCamera)
 
+local FLASK_COLORS: { [string]: { Color3 } } = {
+	xp = M.COLOR.purple,
+	gold = M.COLOR.gold,
+	gems = M.COLOR.lime,
+	luck = M.COLOR.pink,
+}
+
 task.spawn(function()
 	local peak = 0 -- el mayor tiempo restante visto: la barra se vacía respecto a él
 	local shown = false
 	while true do
-		local mult = attributeNumber("XpBoostMult")
-		local left = attributeNumber("XpBoostEnd") - workspace:GetServerTimeNow()
-		local active = mult > 1 and left > 0
+		local kind = tostring(player:GetAttribute("PotionKind") or "")
+		local mult = attributeNumber("PotionMult")
+		local left = attributeNumber("PotionEnd") - workspace:GetServerTimeNow()
+		local active = kind ~= "" and mult > 0 and left > 0
 		if active then
 			peak = math.max(peak, left)
-			boostTitle.Text = `XP x{mult}`
+			boostTitle.Text = string.upper(PotionInfo.effectText(kind, mult))
+			local flaskPal = FLASK_COLORS[kind] or M.COLOR.purple
+			flaskBody.BackgroundColor3 = flaskPal[1]
 			boostTime.Text = string.format("%d:%02d", math.floor(left / 60), math.floor(left % 60))
 			boostFill.Size = UDim2.fromOffset(math.floor(math.clamp(left / peak, 0, 1) * 228), 18)
-			local queued = attributeNumber("XpBoostQueue")
+			local queued = attributeNumber("PotionQueue")
 			boostQueue.Text = if queued > 0 then `+{queued} en cola` else ""
 			if not shown then
 				shown = true
@@ -1107,12 +1401,6 @@ end
 refreshPassLabels()
 
 -- Oro y gemas dentro de la tienda, con separador de miles.
-local function grouped(n: number): string
-	local text = tostring(math.floor(n))
-	local reversed = text:reverse():gsub("(%d%d%d)", "%1."):reverse()
-	return (reversed:gsub("^%.", ""))
-end
-
 local function refreshShopWallet()
 	for key, attribute in { WalletGold = "Gold", WalletGems = "Gems" } do
 		local chip = shopGui:FindFirstChild(key, true)
@@ -1203,6 +1491,12 @@ if walletFx ~= nil then
 				task.spawn(refreshBackpack)
 			else
 				showNotice("No se pudo comprar", POTION_ERRORS[payload.error] or "Inténtalo de nuevo")
+			end
+		elseif payload.kind == "upgrade" then
+			if payload.ok then
+				floatText(1568, 236, "¡Mejora subida!", M.COLOR.lime[1])
+			else
+				showNotice("No se pudo mejorar", UPGRADE_ERRORS[payload.error] or "Inténtalo de nuevo")
 			end
 		elseif payload.kind == "rank" then
 			if payload.ok then
@@ -1534,7 +1828,7 @@ local function buildIndexWindow(): ScreenGui
 	local entries: { IndexEntry } = {
 		{ label = "INICIO", target = "FolkInicio", glyph = "home", color = M.COLOR.pink },
 		{ label = "TIENDA", target = "FolkTienda", icon = M.ART.shop, color = M.COLOR.hudShop },
-		{ label = "RANGO", target = "FolkRango", icon = M.ART.rebirth, color = M.COLOR.hudPurple },
+		{ label = "RANGOS", target = "FolkRangos", icon = M.ART.rebirth, color = M.COLOR.hudPurple },
 		{ label = "MEJORAS", target = "FolkMejoras", glyph = "upgrade", color = M.COLOR.lime },
 		{ label = "MOCHILA", target = "FolkMochila", glyph = "backpack", color = M.COLOR.amber },
 		{ label = "HABILIDADES", target = "FolkFrutas", glyph = "fruit", color = M.COLOR.orange },

@@ -13,6 +13,18 @@ local DailyReward = require(ReplicatedStorage.Shared.Util.DailyReward)
 local PlaytimeRewards = require(ReplicatedStorage.Shared.Util.PlaytimeRewards)
 local Items = require(ReplicatedStorage.Shared.Definitions.Items)
 local Label = require(ReplicatedStorage.Ui.Label)
+local Perks = require(ReplicatedStorage.Shared.Util.Perks)
+local Shop = require(ReplicatedStorage.Shared.Definitions.Shop)
+
+local localPlayer = game:GetService("Players").LocalPlayer
+
+-- Multiplicador del regalo diario según los pases del jugador (Regalo Doble). El servidor aplica el mismo.
+local function dailyMultiplier(): number
+	local perks = Perks.fromPasses(Shop.GAMEPASSES :: any, function(id: string)
+		return localPlayer:GetAttribute("Pase_" .. id) == true
+	end)
+	return perks.dailyMult
+end
 
 local RewardsWindow = {}
 
@@ -170,12 +182,13 @@ function RewardsWindow.build(pg: PlayerGui, options: Options): ScreenGui
 		local banner = H.rect(daily, "Banner", W / 2 - 420, 186, 840, 44, 16, 3, M.COLOR.amber[1])
 		H.grad(banner, M.COLOR.amber[1], M.COLOR.amber[2])
 		H.ink(banner, 4)
-		H.text(banner, "Racha", `RACHA: {s.streak} DÍAS  ·  SEMANA {done}/7`, 420, 22, 26, 5)
+		local giftTag = if dailyMultiplier() > 1 then `  ·  REGALO x{dailyMultiplier()}` else ""
+		H.text(banner, "Racha", `RACHA: {s.streak} DÍAS  ·  SEMANA {done}/7{giftTag}`, 420, 22, 26, 5)
 
 		local tileW, gap = 124, 12
 		local startX = (W - (7 * tileW + 6 * gap)) / 2
 		for day = 1, 7 do
-			local reward = DailyReward.days()[day]
+			local reward = DailyReward.scale(DailyReward.days()[day], dailyMultiplier())
 			local x = startX + (day - 1) * (tileW + gap)
 			local isToday = day == s.cycleDay
 			local pal = DAY_PALS[day]
