@@ -1,6 +1,6 @@
 ---
 tags: [estado, ui]
-actualizado: 2026-11-29
+actualizado: 2026-12-05
 ---
 # Pendiente UI
 
@@ -28,6 +28,13 @@ actualizado: 2026-11-29
 - PREMIOS, MEJORAS, ÍNDICE, INICIO, TIENDA, FRUTAS, AJUSTES y MODOS ya tienen ventana propia (no son placeholders).
 - Pendiente de validar en Studio: tarjeta de progreso y barra de estadísticas frente a la barra de Roblox; tamaño de las etiquetas de mobs a 40 studs.
 - Pendiente del usuario: IDs de los gamepasses en Shop.luau y los PNG de los iconos.
+
+## Pasada 3 (rama ui/pasada-1, commits 6b20983 y 34b651e)
+- Ventana RANGOS (`FolkRangos`): 10 rangos con estado, requisitos con descuento y bonos. MEJORAS (`FolkMejoras`) es ahora una tienda de 6 mejoras permanentes con oro o gemas.
+- Tarjeta de poción del HUD usa `PotionKind/PotionMult/PotionEnd/PotionQueue`; regalo diario muestra "REGALO x2" con el pase Regalo Doble.
+- Empaquetado: `tools/build_bundle.py` genera `dist/FolkStud_UI_completa.luau` (un LocalScript) y `tools/make_rbxlx.py` genera `dist/FolkStud_UI_Baseplate.rbxlx` (Baseplate + LocalScript). Sin RemoteFunction falsas: el HUD arranca sin datos del servidor.
+- Verificado en Studio (salida de Play con el repo completo): las suites nuevas salen en OK y aparece `[Tests] todas las suites pasaron`. Con el .rbxlx de Baseplate solo se ha visto `[FolkHud] iniciando`; **falta confirmar `[FolkHud] lista` y que la UI se ve**.
+- Pendiente: IDs de los pases nuevos (`gamePassId = 0`), iconos/fondos nuevos (UiAssets vacío), precios provisionales, XP x2 pase + poción se multiplican.
 
 ## Pendiente
 - Ejecutar en Roblox Studio las pruebas visuales, funcionales y táctiles en móvil vertical/horizontal, tableta y escritorio.
