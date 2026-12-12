@@ -3291,7 +3291,6 @@ function Index.Build()
 		OpenCue = "index_open",
 		CloseCue = "index_close",
 		Title = "ÍNDICE",
-		Subtitle = "Acceso directo a las pantallas del juego.",
 		Color = "hudBlue",
 		Landscape = Vector2.new(900, 660),
 		Portrait = Vector2.new(620, 900),
@@ -3332,16 +3331,6 @@ function Index.Build()
 			end,
 		})
 	end
-
-	Util.label({
-		Text = "Las tarjetas abren las mismas ventanas que los botones laterales.",
-		FontFace = Theme.Fonts.Bold,
-		TextScaled = true,
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, 0),
-		Size = UDim2.new(1, 0, 0, 28),
-		Parent = body,
-	}, 2.5)
 
 	-- avisos: premio sin reclamar y rango listo para subir
 	local function refresh()
@@ -3391,7 +3380,6 @@ function Inventory.Build()
 		OpenCue = "bag_open",
 		CloseCue = "bag_close",
 		Title = "INVENTARIO",
-		Subtitle = "Oro y gemas van aparte, arriba a la derecha",
 		Color = "orange",
 		Landscape = Vector2.new(980, 660),
 		Portrait = Vector2.new(620, 920),
@@ -4085,7 +4073,6 @@ function Rewards.Build()
 		CloseCue = "reward_close",
 		Title = "PREMIOS",
 		TitleColor = Theme.Gold,
-		Subtitle = "Entra cada día y juega más tiempo seguido",
 		Color = "pink",
 		Landscape = Vector2.new(1000, 680),
 		Portrait = Vector2.new(620, 940),
@@ -4345,7 +4332,6 @@ function Settings.Build()
 		OpenCue = "settings_open",
 		CloseCue = "settings_close",
 		Title = "AJUSTES",
-		Subtitle = "Personaliza los efectos visuales de la interfaz.",
 		Color = "purple",
 		Landscape = Vector2.new(760, 740),
 		Portrait = Vector2.new(620, 940),
@@ -5640,8 +5626,34 @@ function UIManager.register(id, window)
 	window.Holder.Parent = UIManager.Layers.Windows
 end
 
+-- Construcción perezosa: el arranque solo crea el HUD; cada ventana se construye en segundo
+-- plano (o en el momento de abrirla, si el jugador llega antes). Así no hay un pico de 5.000
+-- instancias al entrar.
+local builders = {}
+function UIManager.registerLazy(id, builder)
+	builders[id] = builder
+end
+
+function UIManager.build(id)
+	if windows[id] then
+		return windows[id]
+	end
+	local builder = builders[id]
+	if not builder then
+		return nil
+	end
+	builders[id] = nil
+	local ok, result = pcall(builder)
+	if not ok then
+		warn("[UI] Error construyendo " .. tostring(id) .. ": " .. tostring(result))
+		return nil
+	end
+	UIManager.register(id, result)
+	return result
+end
+
 function UIManager.open(id, data)
-	local w = windows[id]
+	local w = windows[id] or UIManager.build(id)
 	if not w then
 		warn("[UI] Ventana no registrada: " .. tostring(id))
 		return
