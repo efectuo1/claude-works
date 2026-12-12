@@ -46,3 +46,14 @@ Para probar solo la interfaz, sin el mundo del juego:
     rojo serve ui_lab/ui_lab.project.json
 
 En Studio pulsa Play y usa el botón TIENDA abajo a la izquierda. Los datos son de prueba y no tocan el progreso real.
+
+## Laboratorio de UI v2 (para probar en Studio)
+
+Archivo listo para abrir: `ui_lab/UI_Lab_v2.rbxlx` (mapa vacío, solo interfaz).
+
+1. Abre `ui_lab/UI_Lab_v2.rbxlx` en Roblox Studio y pulsa Play (F5).
+2. Aparece un dock de botones a la izquierda: Tienda, Misiones, Mochila, Índice y Ajustes.
+3. Cada botón abre su ventana. Al abrir una, se cierran las demás. Prueba los botones de cada ventana: reclamar misión, elegir objeto, cambiar ajustes.
+4. Para reconstruirlo desde el código: `rojo build ui_lab/ui_lab_v2.project.json -o ui_lab/UI_Lab_v2.rbxlx`.
+
+Pruébalo en escritorio y en móvil (Studio → Emulador de dispositivo). Los datos son de prueba.
