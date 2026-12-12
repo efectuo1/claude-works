@@ -306,14 +306,14 @@ if not calm() then
 end
 
 -- los textos grandes tienen una sombra clonada: hay que actualizarla junto con el texto
-local function setText(label: TextLabel, str: string)
+local function setText(label: any, str: string)
 	label.Text = str
-	local drop = label.Parent and label.Parent:FindFirstChild(label.Name .. "Drop")
-	if drop and drop:IsA("TextLabel") then drop.Text = str end
+	local drop: any = label.Parent and label.Parent:FindFirstChild(tostring(label.Name) .. "Drop")
+	if drop then drop.Text = str end
 end
 
 local shown = { coins = 0, gems = 0 }
-local function countTo(label: TextLabel, key: string, to: number)
+local function countTo(label: any, key: string, to: number)
 	local from = shown[key]
 	shown[key] = to
 	if calm() then
